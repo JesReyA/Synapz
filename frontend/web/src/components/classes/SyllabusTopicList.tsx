@@ -41,6 +41,7 @@ const MATERIAL_ICON: Record<TopicMaterial["kind"], LucideIcon> = {
 };
 
 function formatDate(iso: string): string {
+  if (!iso) return "Sin fecha";
   return new Date(`${iso}T00:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 }
 
@@ -84,7 +85,7 @@ function TopicRow({ topic, onOpen }: { topic: SyllabusTopic; onOpen: (t: Syllabu
               >
                 <Icon className="size-3.5 shrink-0" strokeWidth={1.75} />
                 {m.filename}
-                <span className="text-slate-400 dark:text-slate-500">· {m.pages} pp.</span>
+                {m.pages !== null && <span className="text-slate-400 dark:text-slate-500">· {m.pages} pp.</span>}
               </li>
             );
           })}

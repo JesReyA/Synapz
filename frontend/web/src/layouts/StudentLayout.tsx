@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FeynChatFab } from "../components/FeynChatFab.tsx";
 import { Sidebar } from "../components/Sidebar.tsx";
 import { TopHeader } from "../components/TopHeader.tsx";
@@ -7,7 +7,7 @@ import { MisClasesPage } from "../pages/MisClasesPage.tsx";
 import { ProgresoPage } from "../pages/ProgresoPage.tsx";
 import { RetosPage } from "../pages/RetosPage.tsx";
 import { StudentHome } from "../pages/StudentHome.tsx";
-import { listFeynTopics, withTeacherMaterial } from "../services/teacherMaterial.ts";
+import { useStudentClasses } from "../hooks/useStudentClasses.ts";
 import type { FeynTopicContext } from "../types/classes.ts";
 
 type View = "inicio" | "clases" | "aprender" | "retos" | "progreso";
@@ -37,10 +37,20 @@ export function StudentLayout({ name, dark, onToggleTheme, onSwitchRole, onSignO
   const [view, setView] = useState<View>("inicio");
   const [feynOpen, setFeynOpen] = useState(false);
   const [feynTopic, setFeynTopic] = useState<FeynTopicContext | null>(null);
-  const [feynCatalog] = useState(listFeynTopics);
+  const studentClasses = useStudentClasses();
+  // Temas que Feyn puede escuchar: los que ya tienen material del profesor.
+  const feynCatalog = useMemo<FeynTopicContext[]>(
+    () =>
+      studentClasses.classes.flatMap((classroom) =>
+        classroom.topics
+          .filter((t) => t.materials.length > 0)
+          .map((t) => ({ classroom_id: classroom.id, topic_id: t.id, title: t.title, has_material: true })),
+      ),
+    [studentClasses.classes],
+  );
 
   function explainToFeyn(context: FeynTopicContext) {
-    setFeynTopic(withTeacherMaterial(context));
+    setFeynTopic(context);
     setFeynOpen(true);
   }
 
@@ -68,7 +78,7 @@ export function StudentLayout({ name, dark, onToggleTheme, onSwitchRole, onSignO
             {...(header ? { title: header.title, subtitle: header.subtitle } : {})}
           />
           {view === "inicio" && <StudentHome dark={dark} />}
-          {view === "clases" && <MisClasesPage onExplainToFeyn={explainToFeyn} />}
+          {view === "clases" && <MisClasesPage onExplainToFeyn={explainToFeyn} classesState={studentClasses} />}
           {view === "retos" && <RetosPage />}
           {view === "aprender" && <AprenderPage onExplainToFeyn={explainToFeyn} />}
           {view === "progreso" && <ProgresoPage dark={dark} onReinforce={() => setView("aprender")} />}

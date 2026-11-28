@@ -5,7 +5,9 @@ import pytest
 
 # `app.core.config` exige esta variable al importarse.
 os.environ.setdefault("GEMINI_API_KEY", "test")
-os.environ.setdefault("FOUNDATHYON_JWT_SECRET", "test-secret-test-secret-test-secret")
+os.environ["FOUNDATHYON_AUTH_URL"] = "https://accounts.test/service/accounts/api/v1"
+os.environ["FOUNDATHYON_APP_ID"] = "00000000-0000-0000-0000-00000000a99d"
+os.environ["FOUNDATHYON_ISSUER"] = "foundathyon-accounts"
 
 from app.services.adaptive_repository import AbilityRow, AttemptRecord, RecentAttempt  # noqa: E402
 from app.services.socioemotional import SocioProfile  # noqa: E402

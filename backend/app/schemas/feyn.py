@@ -1,15 +1,15 @@
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
-# Define lo que recibirá el modelo
+# Define lo que recibe el endpoint. El material del profesor NO viaja desde el cliente:
+# el backend lo lee de `syllabus_topics.material_text` con `topic_id` (Regla de Oro, API_CONTRACT.md §2.5.1).
 class FeynChatRequest(BaseModel):
-    #Titulo del tema
-    topic_title: str
+    classroom_id: UUID
+    topic_id: UUID
 
-    #Material que subio el profesor
-    teacher_material: str
-
-    #Explicación del profesor
-    student_explanation: str
+    # Explicación acumulada del alumno
+    student_explanation: str = Field(min_length=1, max_length=8000)
 
 # Indica lo que se debe recibir del modelo, se explica como este debe comportarse
 class FeynChatResponse(BaseModel):

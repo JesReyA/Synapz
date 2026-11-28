@@ -13,7 +13,6 @@ import type {
 interface AdaptiveLessonViewProps {
   classroom: ClassroomSummary;
   topic: SyllabusTopic;
-  classes: ClassroomSummary[];
   profile: InterestProfile | null;
   onBack: () => void;
   onExplainToFeyn: (context: FeynTopicContext) => void;
@@ -36,7 +35,6 @@ interface FormatState {
 export function AdaptiveLessonView({
   classroom,
   topic,
-  classes,
   profile,
   onBack,
   onExplainToFeyn,
@@ -53,8 +51,6 @@ export function AdaptiveLessonView({
     modality: format.modality,
     ...(format.previous ? { previousModality: format.previous } : {}),
     nonce: format.nonce,
-    classes,
-    profile,
   });
 
   function choose(modality: Modality) {
@@ -198,7 +194,12 @@ export function AdaptiveLessonView({
           type="button"
           disabled={noMaterial}
           onClick={() =>
-            onExplainToFeyn({ classroom_id: classroom.id, topic_id: topic.id, title: topic.title })
+            onExplainToFeyn({
+              classroom_id: classroom.id,
+              topic_id: topic.id,
+              title: topic.title,
+              has_material: topic.materials.length > 0,
+            })
           }
           className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none disabled:opacity-50 dark:shadow-none"
         >

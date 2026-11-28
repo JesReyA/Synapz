@@ -136,22 +136,36 @@ export function CreateClassAndMaterialModal({
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [adding, setAdding] = useState(false);
 
+  const [formError, setFormError] = useState<string | null>(null);
+
   async function submitClassroom(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || !group.trim() || creating) return;
     setCreating(true);
+    setFormError(null);
     const subject = AREAS.find((a) => a.id === area)?.label ?? "";
-    setCreated(await onCreateClassroom({ name: name.trim(), subject, subject_area: area, grade_group: group.trim() }));
-    setCreating(false);
+    try {
+      setCreated(await onCreateClassroom({ name: name.trim(), subject, subject_area: area, grade_group: group.trim() }));
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "No se pudo crear el aula.");
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function submitTopic(e: FormEvent) {
     e.preventDefault();
     if (!active || !title.trim() || !date || adding) return;
     setAdding(true);
-    await onAddTopic(active.id, { title: title.trim(), kind, scheduled_date: date });
-    setTitle("");
-    setAdding(false);
+    setFormError(null);
+    try {
+      await onAddTopic(active.id, { title: title.trim(), kind, scheduled_date: date });
+      setTitle("");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "No se pudo añadir el tema.");
+    } finally {
+      setAdding(false);
+    }
   }
 
   const topics = active ? (topicsByClassroom[active.id] ?? []) : [];
@@ -167,6 +181,11 @@ export function CreateClassAndMaterialModal({
       }
       onClose={onClose}
     >
+      {formError && (
+        <p role="alert" className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+          {formError}
+        </p>
+      )}
       {!active ? (
         <form onSubmit={(e) => void submitClassroom(e)} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">

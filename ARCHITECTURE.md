@@ -64,7 +64,7 @@ Reglas:
 6. Iconos solo de `lucide-react`. Gráficas solo de `recharts`, dentro de `ResponsiveContainer` con un padre de altura explícita.
 7. Rutas con `react-router` cuando se añada la segunda pantalla. Rutas protegidas por rol (`teacher`/`student`).
 
-Variables de entorno del frontend: `VITE_API_URL` (URL del backend en Render), `VITE_FOUNDATHYON_AUTH_URL` (`https://api.foundathyon.com`) y `VITE_DEMO_MODE`. Nunca se exponen `DATABASE_URL`, `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY`: viven solo en `backend/`.
+Variables de entorno del frontend: `VITE_API_URL` (URL del backend en Render), `VITE_FOUNDATHYON_AUTH_URL` (`https://api.foundathyon.com/service/accounts/api/v1`), `VITE_FOUNDATHYON_PUBLIC_KEY` (clave publicable `pk_live_…`), `VITE_FOUNDATHYON_REDIRECT_URL` (opcional) y `VITE_DEMO_MODE`. Nunca se exponen `DATABASE_URL`, `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY`: viven solo en `backend/`.
 
 ## 3. Backend (`backend/`)
 
@@ -91,7 +91,7 @@ Reglas:
 2. Todo endpoint declara `response_model` y un `Request` Pydantic. No se devuelven `dict` sueltos.
 3. Todo endpoint (salvo `/health`) exige `Authorization: Bearer <token de sesión de Foundathyon>`. El backend lo valida, obtiene el UUID del usuario y lee su rol de `public.profiles.role` (nunca del token ni del cliente). El rol se comprueba en cada ruta (por ejemplo, subir material solo con `teacher`) junto con la pertenencia al aula.
 4. Salidas de Gemini en JSON estructurado (`response_mime_type="application/json"` con `response_schema`) y validadas con Pydantic antes de responder. Si no validan, se reintenta una vez y se devuelve `502`.
-5. Secretos solo en variables de entorno, en `backend/` y en el panel de Render: `DATABASE_URL`, `FOUNDATHYON_JWT_SECRET` y `FOUNDATHYON_JWT_ALGORITHM` (validación del token de sesión), `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (solo Storage) y `CORS_ORIGINS`. Con `.env.example` actualizado. `backend/.env` no se versiona.
+5. Secretos solo en variables de entorno, en `backend/` y en el panel de Render: `DATABASE_URL`, `FOUNDATHYON_AUTH_URL`, `FOUNDATHYON_APP_ID` y `FOUNDATHYON_ISSUER` (validación del token de sesión con el JWKS de la app), `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (solo Storage) y `CORS_ORIGINS`. Con `.env.example` actualizado. `backend/.env` no se versiona.
 6. Límites: tamaño máximo de archivos (PDF/PPTX 20 MB, audio 10 MB), tipos MIME permitidos, y tope de caracteres enviados a Gemini.
 7. `backend/requirements.txt` hoy es un volcado de un entorno con paquetes ajenos (keras, tensorboard, customtkinter, …). Se reemplaza por solo las dependencias del proyecto (`fastapi`, `uvicorn`, `pydantic-settings`, `python-multipart`, `pypdf`, `python-pptx`, `google-genai`, `supabase` solo para Storage, un controlador de PostgreSQL como `psycopg`, `pyjwt` y `httpx`).
 
@@ -124,8 +124,8 @@ Variables de entorno (detalle en `API_CONTRACT.md` y en cada `.env.example`):
 
 | Dónde | Variables |
 |---|---|
-| `backend/` (Render) | `DATABASE_URL`, `FOUNDATHYON_JWT_SECRET`, `FOUNDATHYON_JWT_ALGORITHM`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS` |
-| `frontend/web/` (Vercel) | `VITE_API_URL`, `VITE_FOUNDATHYON_AUTH_URL`, `VITE_DEMO_MODE` |
+| `backend/` (Render) | `DATABASE_URL`, `FOUNDATHYON_AUTH_URL`, `FOUNDATHYON_APP_ID`, `FOUNDATHYON_ISSUER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS` |
+| `frontend/web/` (Vercel) | `VITE_API_URL`, `VITE_FOUNDATHYON_AUTH_URL`, `VITE_FOUNDATHYON_PUBLIC_KEY`, `VITE_FOUNDATHYON_REDIRECT_URL`, `VITE_DEMO_MODE` |
 ## 5. Regla de Oro de IA
 
 **Feyn nunca inventa el rumbo del curso.** Todo contenido, explicación, lectura temática y evaluación se ancla estrictamente al temario y al material que subió el profesor.
@@ -151,8 +151,8 @@ Implementación obligatoria:
 1. **`frontend/web/DESIGN.md`:** todavía describe el FAB de Feyn en azul (`bg-blue-500`, secciones 1.2, 3.3 y 5.2). Actualizarlo al ámbar `#FBBF24`. En `FeynChatFab.tsx` quedan clases azules sueltas (`hover:bg-blue-600`, `shadow-blue-500/30`) que deben pasar a ámbar.
 2. **TypeScript estricto:** `strict` no está activo en `tsconfig.app.json`.
 3. **`backend/requirements.txt`** contiene dependencias ajenas al proyecto.
-4. **Validación del token de Foundathyon:** `core/security.py` asume un JWT firmado con `FOUNDATHYON_JWT_SECRET` (algoritmo `FOUNDATHYON_JWT_ALGORITHM`, HS256 por defecto) cuyo `sub` es el UUID del usuario. Hay que confirmar con la documentación de Foundathyon el mecanismo real (firma, claims y, si aplica, consulta a `api.foundathyon.com`). El backend ya usa `DATABASE_URL`, crea el perfil en el primer acceso y deja `supabase` solo para Storage (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
-5. **Frontend:** `services/auth.ts` es una simulación. Falta el cliente real de Foundathyon Auth y los endpoints de datos de `API_CONTRACT.md` §3.
+4. **App ID de Foundathyon:** `core/security.py` verifica los access tokens RS256 con el JWKS de la app (`FOUNDATHYON_AUTH_URL`, `FOUNDATHYON_APP_ID`, `FOUNDATHYON_ISSUER`). Falta confirmar que `FOUNDATHYON_APP_ID` es el `aud` real de los tokens: `GET /api/v1/jwks/{APP_ID}` devolvió 404 con el valor de prueba.
+5. **Pantallas con datos de ejemplo:** Aprender, Progreso, Retos (ranking, juego rápido, rachas) e Inicio del alumno, y los reportes y el resumen del docente, siguen con mocks hasta implementar los endpoints de `API_CONTRACT.md` §2.3 a §2.16.
 
 Resueltos: ruta del frontend fijada en `frontend/web/`, carpetas `pages/`, `services/`, `hooks/` y `types/` creadas, `.env` fuera de git.
 

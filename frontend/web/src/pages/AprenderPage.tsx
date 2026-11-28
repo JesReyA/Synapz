@@ -85,7 +85,7 @@ export function AprenderPage({ onExplainToFeyn }: AprenderPageProps) {
             key={card.id}
             card={card}
             onOpen={(c) => setOpenId(c.id)}
-            onExplainToFeyn={(c) => onExplainToFeyn({ classroom_id: c.classroom_id, topic_id: c.topic_id, title: c.topic_title })}
+            onExplainToFeyn={(c) => onExplainToFeyn({ classroom_id: c.classroom_id, topic_id: c.topic_id, title: c.topic_title, has_material: true })}
           />
         ))}
       </div>

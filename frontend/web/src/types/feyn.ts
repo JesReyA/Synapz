@@ -1,11 +1,12 @@
 /**
  * Tipos del chat con Feyn. `FeynChatRequest` y `FeynChatResponse` reflejan API_CONTRACT.md §2.5.1
- * (versión implementada hoy en el backend). `FeynChatResult` y `ChatMessage` son del cliente.
+ * (versión implementada hoy en el backend, con el material leído en el servidor). `FeynChatResult` y `ChatMessage` son del cliente.
  */
 
 export interface FeynChatRequest {
-  topic_title: string;
-  teacher_material: string;
+  classroom_id: string;
+  topic_id: string;
+  /** Explicación acumulada del alumno. El material del profesor lo lee el backend con `topic_id`. */
   student_explanation: string;
 }
 

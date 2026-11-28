@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { submitGameAttempt } from "../services/mockAdaptive.ts";
+import { submitGameAttempt } from "../services/adaptiveApi.ts";
 import type { GameOutcome, TelemetryEvent, UxAdaptationFlags } from "../types/adaptive.ts";
 import type { GameId } from "../types/games.ts";
 

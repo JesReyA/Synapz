@@ -9,6 +9,8 @@ export interface AuthContextValue {
   /** Mensaje del último intento de acceso fallido. */
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signInDemo: (role: Role) => Promise<void>;
   signOut: () => Promise<void>;
   /** Alterna entre alumno y profesor. Solo funciona en sesiones de demostración. */

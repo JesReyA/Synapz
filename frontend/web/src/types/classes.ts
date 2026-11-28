@@ -30,7 +30,8 @@ export interface TopicMaterial {
   id: string;
   filename: string;
   kind: "pdf" | "pptx" | "notes";
-  pages: number;
+  /** Páginas del archivo. `null` si el backend aún no las informa. */
+  pages: number | null;
 }
 
 /** syllabus_topics (vista del alumno) */
@@ -54,7 +55,8 @@ export interface ClassroomSummary {
   grade_group: string;
   teacher_name: string;
   accent: SubjectAccent;
-  progress: number; // 0-100
+  /** 0-100. `null` mientras no exista el cálculo de avance (API_CONTRACT.md §2.10). */
+  progress: number | null;
   diagnostic_pending: boolean;
   topics: SyllabusTopic[];
 }
@@ -104,8 +106,8 @@ export interface ApiError {
 export interface FeynTopicContext {
   classroom_id: string;
   topic_id: string;
-  /** Se envía como 	opic_title. */
+  /** Solo para mostrarlo: el backend vuelve a leer el título del tema. */
   title: string;
-  /** Texto del material del profesor. Se envía como 	eacher_material (API_CONTRACT.md §2.5.1). */
-  teacher_material?: string;
+  /** El tema tiene material del profesor. El texto del material nunca llega al navegador. */
+  has_material: boolean;
 }

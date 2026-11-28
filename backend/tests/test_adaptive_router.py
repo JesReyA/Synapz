@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -19,8 +20,19 @@ BODY = {
 }
 
 
+def _new_key() -> rsa.RSAPrivateKey:
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture(scope="module")
+def app_key() -> rsa.RSAPrivateKey:
+    return _new_key()
+
+
 @pytest.fixture
-def client(repo, profiles):
+def client(repo, profiles, app_key, monkeypatch):
+    # En lugar de consultar el JWKS de Foundathyon, la clave pública de la app es la de pruebas.
+    monkeypatch.setattr(security, "_signing_key", lambda token: app_key.public_key())
     app = FastAPI()
     app.include_router(adaptive.router)
     app.dependency_overrides[adaptive.get_adaptive_repository] = lambda: repo
@@ -29,15 +41,21 @@ def client(repo, profiles):
 
 
 @pytest.fixture
-def auth(profiles):
-    """Crea un token de Foundathyon. El rol sale del perfil en la base, no del token."""
+def auth(profiles, app_key):
+    """Crea un access token de Foundathyon (RS256). El rol sale del perfil en la base, no del token."""
 
-    def make(role="student", secret=None, **extra_claims):
+    def make(role="student", key=None, typ="at+jwt", aud=None, **extra_claims):
         user_id = uuid4()
         if role != "student":
             profiles.roles[user_id] = role
-        claims = {"sub": str(user_id), "exp": int(time.time()) + 600, **extra_claims}
-        token = jwt.encode(claims, secret or settings.FOUNDATHYON_JWT_SECRET, algorithm="HS256")
+        claims = {
+            "sub": str(user_id),
+            "exp": int(time.time()) + 600,
+            "iss": settings.FOUNDATHYON_ISSUER,
+            "aud": aud or settings.FOUNDATHYON_APP_ID,
+            **extra_claims,
+        }
+        token = jwt.encode(claims, key or app_key, algorithm="RS256", headers={"typ": typ})
         return {"Authorization": f"Bearer {token}"}
 
     return make
@@ -45,8 +63,12 @@ def auth(profiles):
 
 def test_requires_token(client, auth):
     assert client.post("/api/adaptive/game-attempts", json=BODY).status_code == 401
-    bad = auth(secret="x" * 40)
-    assert client.get("/api/adaptive/profile", headers=bad).status_code == 401
+    assert client.get("/api/adaptive/profile", headers=auth(key=_new_key())).status_code == 401
+
+
+def test_rejects_refresh_token_and_other_app(client, auth):
+    assert client.get("/api/adaptive/profile", headers=auth(typ="refresh+jwt")).status_code == 401
+    assert client.get("/api/adaptive/profile", headers=auth(aud="otra-app")).status_code == 401
 
 
 def test_teacher_is_forbidden(client, auth):

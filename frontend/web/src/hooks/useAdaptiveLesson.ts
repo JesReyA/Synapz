@@ -1,12 +1,7 @@
-﻿import { useEffect, useState } from "react";
-import { mockAdaptLesson, AdaptLessonError } from "../services/mockClasses.ts";
-import type {
-  AdaptLessonResponse,
-  ApiError,
-  ClassroomSummary,
-  InterestProfile,
-  Modality,
-} from "../types/classes.ts";
+import { useEffect, useState } from "react";
+import { ApiRequestError } from "../services/api.ts";
+import { adaptLesson } from "../services/lessonsApi.ts";
+import type { AdaptLessonResponse, ApiError, Modality } from "../types/classes.ts";
 
 type LessonState =
   | { key: string; status: "ready"; lesson: AdaptLessonResponse }
@@ -19,49 +14,41 @@ interface Args {
   previousModality?: Modality;
   /** Cambia para forzar una regeneración con la misma modalidad. */
   nonce: number;
-  classes: ClassroomSummary[];
-  profile: InterestProfile | null;
 }
 
-export function useAdaptiveLesson({
-  classroomId,
-  topicId,
-  modality,
-  previousModality,
-  nonce,
-  classes,
-  profile,
-}: Args) {
+const API_ERROR_CODES: readonly string[] = ["NO_TEACHER_MATERIAL", "AI_INVALID_OUTPUT", "AI_UNAVAILABLE", "NOT_FOUND"];
+
+function toApiError(err: unknown): ApiError {
+  if (err instanceof ApiRequestError) {
+    const code = API_ERROR_CODES.includes(err.code) ? (err.code as ApiError["code"]) : "INTERNAL";
+    return { code, message: err.message };
+  }
+  return { code: "INTERNAL", message: "No pudimos generar la explicación. Intenta de nuevo." };
+}
+
+export function useAdaptiveLesson({ classroomId, topicId, modality, previousModality, nonce }: Args) {
   const [state, setState] = useState<LessonState | null>(null);
   const key = `${topicId}:${modality}:${nonce}`;
 
   useEffect(() => {
-    let cancelled = false;
-    mockAdaptLesson(
+    const controller = new AbortController();
+    adaptLesson(
       {
         classroom_id: classroomId,
         topic_id: topicId,
         modality,
         ...(previousModality ? { previous_modality: previousModality } : {}),
       },
-      classes,
-      profile,
+      controller.signal,
     )
       .then((lesson) => {
-        if (!cancelled) setState({ key, status: "ready", lesson });
+        if (!controller.signal.aborted) setState({ key, status: "ready", lesson });
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
-        const error: ApiError =
-          err instanceof AdaptLessonError
-            ? err.apiError
-            : { code: "INTERNAL", message: "No pudimos generar la explicación. Intenta de nuevo." };
-        setState({ key, status: "error", error });
+        if (!controller.signal.aborted) setState({ key, status: "error", error: toApiError(err) });
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [key, classroomId, topicId, modality, previousModality, classes, profile]);
+    return () => controller.abort();
+  }, [key, classroomId, topicId, modality, previousModality]);
 
   const loading = state?.key !== key;
   return {

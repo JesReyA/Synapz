@@ -35,22 +35,24 @@ export function ClassCard({ classroom, selected, onSelect }: ClassCardProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <div
-          role="progressbar"
-          aria-label={`Progreso en ${classroom.name}`}
-          aria-valuenow={classroom.progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="h-2 flex-1 rounded-full bg-slate-200 dark:bg-[#2A3347]"
-        >
+      {classroom.progress !== null && (
+        <div className="flex items-center gap-2">
           <div
-            className="h-full rounded-full bg-emerald-500 dark:bg-emerald-400"
-            style={{ width: `${classroom.progress}%` }}
-          />
+            role="progressbar"
+            aria-label={`Progreso en ${classroom.name}`}
+            aria-valuenow={classroom.progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 flex-1 rounded-full bg-slate-200 dark:bg-[#2A3347]"
+          >
+            <div
+              className="h-full rounded-full bg-emerald-500 dark:bg-emerald-400"
+              style={{ width: `${classroom.progress}%` }}
+            />
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{classroom.progress}%</span>
         </div>
-        <span className="text-xs text-slate-500 dark:text-slate-400">{classroom.progress}%</span>
-      </div>
+      )}
 
       {classroom.diagnostic_pending && (
         <p className="flex items-center gap-1.5 rounded-xl bg-orange-100 px-2.5 py-1.5 text-xs font-medium text-orange-700 dark:bg-amber-900/40 dark:text-amber-300">

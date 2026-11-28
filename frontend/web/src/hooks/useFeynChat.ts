@@ -54,8 +54,7 @@ export function useFeynChat(initialTopic: FeynTopicContext | null, catalog: Feyn
   const idRef = useRef(1);
   const abortRef = useRef<AbortController | null>(null);
 
-  const material = topic?.teacher_material?.trim() ?? "";
-  const hasMaterial = material !== "";
+  const hasMaterial = topic?.has_material ?? false;
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -95,7 +94,11 @@ export function useFeynChat(initialTopic: FeynTopicContext | null, catalog: Feyn
     setError(null);
     try {
       const result = await sendExplanationToFeyn(
-        { topic_title: topic.title, teacher_material: material, student_explanation: joinExplanation(turnsRef.current) },
+        {
+          classroom_id: topic.classroom_id,
+          topic_id: topic.topic_id,
+          student_explanation: joinExplanation(turnsRef.current),
+        },
         controller.signal,
       );
       pushMessage("feyn", result.reply);
@@ -110,7 +113,7 @@ export function useFeynChat(initialTopic: FeynTopicContext | null, catalog: Feyn
     } finally {
       if (abortRef.current === controller) setIsLoading(false);
     }
-  }, [topic, hasMaterial, material, pushMessage]);
+  }, [topic, hasMaterial, pushMessage]);
 
   const send = useCallback(
     (text: string) => {

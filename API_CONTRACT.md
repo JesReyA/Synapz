@@ -409,7 +409,9 @@ class AdaptLessonResponse(BaseModel):
     grounding: list[Grounding] = Field(min_length=1)
 ```
 
-Errores: `NO_TEACHER_MATERIAL` (422), `AI_INVALID_OUTPUT` (502).
+Errores: `NO_TEACHER_MATERIAL` (422), `AI_INVALID_OUTPUT` (502), `AI_UNAVAILABLE` (503), `FORBIDDEN` (no es miembro del aula), `NOT_FOUND`.
+
+Implementación: el backend lee el material y los gustos (`profiles.interests`: `likes` y `hobbies`) de la base, no del cliente. Gemini devuelve además citas textuales y el servidor solo conserva las que aparecen literalmente en `material_text` (`grounding`). Sin ninguna cita verificable responde `AI_INVALID_OUTPUT`. `interests_used` solo incluye gustos que el alumno declaró.
 
 ### 2.3 `POST /api/reading/generate` (rol: `student`)
 
@@ -592,13 +594,13 @@ class FeynChatResponse(BaseModel):
 
 #### 2.5.1 Versión implementada hoy (MVP)
 
-El backend actual (`backend/app/routers/feyn.py`, `backend/app/schemas/feyn.py`) implementa una versión reducida de este endpoint. El frontend (`services/feynApi.ts`) usa esta forma hasta que se complete la versión de §2.5.
+El backend (`backend/app/routers/feyn.py`, `backend/app/schemas/feyn.py`) implementa una versión reducida de este endpoint. El frontend (`services/feynApi.ts`) usa esta forma hasta que se complete la versión de §2.5. Exige sesión de `student` y membresía del aula. El material lo lee el backend de `syllabus_topics.material_text` con `topic_id`: el cliente ya no lo envía.
 
 ```ts
 export interface FeynChatMvpRequest {
-  topic_title: string;
-  teacher_material: string; // texto del material del profesor para el tema
-  student_explanation: string; // lo que el alumno explicó
+  classroom_id: string;
+  topic_id: string;
+  student_explanation: string; // explicación acumulada del alumno (máx. 8000 caracteres)
 }
 export interface FeynChatMvpResponse {
   reply: string; // respuesta socrática de Feyn
@@ -609,21 +611,19 @@ export interface FeynChatMvpResponse {
 
 ```python
 class FeynChatRequest(BaseModel):
-    topic_title: str
-    teacher_material: str
-    student_explanation: str
-
+    classroom_id: UUID
+    topic_id: UUID
+    student_explanation: str = Field(min_length=1, max_length=8000)
 class FeynChatResponse(BaseModel):
     reply: str
     mastery_score: str
     missing_concepts: list[str]
 ```
 
-Diferencias con §2.5, a resolver antes de producción:
+Errores: `FORBIDDEN` (no es miembro del aula), `NOT_FOUND`, `NO_TEACHER_MATERIAL` (422, el tema no tiene texto), `AI_UNAVAILABLE` (503).
 
-- No exige `Authorization` ni valida el rol.
+Diferencias con §2.5, a resolver antes de producción:
 - No hay sesión (`session_id`) ni historial: cada llamada evalúa solo `student_explanation`. El cliente envía la explicación acumulada del alumno para que `missing_concepts` refleje toda la conversación.
-- `teacher_material` lo envía el cliente. Un alumno podría alterarlo, y la Regla de Oro exige que el material salga del backend. En la versión final se envía `topic_id` y `classroom_id`, y el backend lee `syllabus_topics.material_text`.
 - La respuesta no trae `grounding`, `intent`, `coverage` ni `mastered`. El cliente toma `mastered` como `mastery_score ≥ 85` y `missing_concepts` vacío.
 - `mastery_score` viaja como texto. En la versión final será un número (`coverage` de 0 a 1).
 
@@ -1438,7 +1438,7 @@ El frontend no usa `supabase-js` ni se conecta a ninguna base de datos. Estas so
 | Crear, editar y borrar temas | `POST` / `PATCH` / `DELETE /api/classrooms/{id}/topics[/{topic_id}]` | `teacher` dueño | Escribe `title`, `kind`, `scheduled_date`, `status` y `position`. `material_text` y `material_files` solo cambian con `POST /api/materials/upload` (§2.1). |
 | Ranking del aula | `GET /api/math/leaderboard` | `student`, `teacher` | Ver §2.11. Se consulta cada 5 segundos mientras la pantalla esté abierta. |
 
-Los esquemas de cuerpo y respuesta de estas operaciones siguen los nombres de columnas de §1. Quedan por definir en `backend/app/schemas/`.
+Los esquemas de cuerpo y respuesta están en `backend/app/schemas/classrooms.py` y siguen los nombres de columnas de §1. Detalles de la implementación: solo el docente dueño recibe `invite_code` y `student_count` en `GET /api/classrooms`; `PATCH /api/me` ignora `role`; `TopicResponse` incluye `material_files` y nunca `material_text`.
 
 El anti-trampa se envía con la entrega del diagnóstico. Endpoint pendiente de definir: `POST /api/diagnostics/prior-knowledge/submit` con `{ diagnostic_id, answers, integrity_events }`.
 
@@ -1447,10 +1447,9 @@ El anti-trampa se envía con la entrega del diagnóstico. Endpoint pendiente de 
 1. Endpoints de diagnóstico de conocimientos previos (generar y entregar) y de verificación del modo cloze.
 2. Límite de uso (rate limit) por usuario para los endpoints con Gemini y para `POST /api/classrooms/join` (hoy un alumno puede probar códigos sin límite).
 3. `GET /api/progress/me` (§2.10) debe tomar `reference_level` de `GET /api/adaptive/profile` cuando exista su router.
-4. Confirmar el mecanismo de validación del token de Foundathyon. `core/security.py` asume un JWT firmado con `FOUNDATHYON_JWT_SECRET` (`FOUNDATHYON_JWT_ALGORITHM`, HS256 por defecto) cuyo `sub` es el UUID del usuario. El resto de la arquitectura ya está en el código: `DATABASE_URL`, alta del perfil en el primer acceso y `supabase` solo para Storage.
-5. Cliente de autenticación real en el frontend con Foundathyon Auth (Google OAuth2 y correo y contraseña) y envío del token al backend. Hoy `services/auth.ts` es una simulación.
-6. Definir en `backend/app/schemas/` los modelos de los endpoints de §3.
+4. Confirmar que `FOUNDATHYON_APP_ID` es el `aud` real de los access tokens y que `GET {BASE}/api/v1/jwks/{APP_ID}` responde 200. `core/security.py` verifica el access token RS256 con ese JWKS (`typ` = `at+jwt`, `iss`, `aud`, `exp`; `sub` es el UUID del usuario).
+5. Endpoints sin implementar en el backend, cuyas pantallas del frontend siguen con datos de ejemplo: §2.3 y §2.4 (lectura), §2.6 y §2.7 (matemáticas), §2.8 y §2.9 (reportes), §2.10 (progreso), §2.11 y §2.12 (ranking y rachas), §2.13 y §2.14 (Aprender y nivelación), §2.15 y §2.16 (resumen docente y puntos extra).
 7. Separar en un archivo propio, aplicable al proyecto de Supabase, el bloque de buckets que hoy está al final de `0001_core_schema.sql` (usa `storage.buckets`, que no existe en la base de Foundathyon).
 8. Si el sondeo de §2.11 resulta insuficiente, evaluar SSE o WebSocket desde FastAPI.
 
-Resueltos: todas las tablas de §1 tienen migración en `supabase/migrations/` (`0001_core_schema.sql` y `0002_adaptive_engine.sql`), incluida `strategies`.
+Resueltos: autenticación con Foundathyon (backend y frontend), `/api/me`, aulas, temas, `POST /api/materials/upload`, `POST /api/lessons/adapt`, `POST /api/feyn/chat` con material en el servidor y motor adaptativo (§2.17) conectado al frontend. Todas las tablas de §1 tienen migración en `supabase/migrations/` (`0001_core_schema.sql` y `0002_adaptive_engine.sql`), incluida `strategies`.

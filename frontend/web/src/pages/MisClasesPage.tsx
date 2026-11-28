@@ -1,13 +1,13 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { AdaptiveLessonView } from "../components/classes/AdaptiveLessonView.tsx";
 import { ClassCard } from "../components/classes/ClassCard.tsx";
 import { InterestProfileModal } from "../components/classes/InterestProfileModal.tsx";
 import { JoinClassModal } from "../components/classes/JoinClassModal.tsx";
 import { SyllabusTopicList } from "../components/classes/SyllabusTopicList.tsx";
-import { MOCK_CLASSES, MOCK_PROFILE, mockJoinClass, mockSaveProfile } from "../services/mockClasses.ts";
+import type { useStudentClasses } from "../hooks/useStudentClasses.ts";
+import { fetchInterestProfile, joinClassroom, saveInterestProfile } from "../services/classroomsApi.ts";
 import type {
-  ClassroomSummary,
   FeynTopicContext,
   InterestProfile,
   JoinClassResult,
@@ -18,38 +18,56 @@ type Dialog = "none" | "join" | "profile-edit" | "profile-onboarding";
 
 interface MisClasesPageProps {
   onExplainToFeyn: (context: FeynTopicContext) => void;
+  classesState: ReturnType<typeof useStudentClasses>;
 }
 
-export function MisClasesPage({ onExplainToFeyn }: MisClasesPageProps) {
-  const [classes, setClasses] = useState<ClassroomSummary[]>(MOCK_CLASSES);
-  const [profile, setProfile] = useState<InterestProfile | null>(MOCK_PROFILE);
-  const [selectedId, setSelectedId] = useState<string | null>(MOCK_CLASSES[0]?.id ?? null);
+export function MisClasesPage({ onExplainToFeyn, classesState }: MisClasesPageProps) {
+  const { classes, loading, error, addClass } = classesState;
+  const [profile, setProfile] = useState<InterestProfile | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [openTopicId, setOpenTopicId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>("none");
 
+  // El aula elegida; si no se ha elegido ninguna (o ya no existe), la primera.
+  const selectedId = classes.some((c) => c.id === pickedId) ? pickedId : (classes[0]?.id ?? null);
   const selected = classes.find((c) => c.id === selectedId) ?? null;
   const openTopic: SyllabusTopic | null = selected?.topics.find((t) => t.id === openTopicId) ?? null;
 
+  useEffect(() => {
+    let active = true;
+    fetchInterestProfile()
+      .then((loaded) => {
+        if (active) setProfile(loaded);
+      })
+      .catch(() => undefined); // Sin perfil guardado, el alumno puede crearlo desde «Editar mi perfil».
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function selectClass(id: string) {
-    setSelectedId(id);
+    setPickedId(id);
     setOpenTopicId(null);
   }
 
   async function joinClass(code: string): Promise<JoinClassResult> {
-    const result = await mockJoinClass(
+    const result = await joinClassroom(
       code,
       classes.map((c) => c.id),
     );
     if (result.ok) {
-      setClasses((prev) => [...prev, result.classroom]);
+      addClass(result.classroom);
       selectClass(result.classroom.id);
-      setDialog("profile-onboarding");
+      // Si el alumno aún no tiene perfil de aprendizaje, se le pide al unirse a su primera aula.
+      if (profile === null) setDialog("profile-onboarding");
+      else setDialog("none");
     }
     return result;
   }
 
   async function saveProfile(next: InterestProfile) {
-    setProfile(await mockSaveProfile(next));
+    // Si falla, el modal muestra el error y se queda abierto para reintentar.
+    setProfile(await saveInterestProfile(next));
     setDialog("none");
   }
 
@@ -79,7 +97,17 @@ export function MisClasesPage({ onExplainToFeyn }: MisClasesPageProps) {
         </div>
       </div>
 
-      {classes.length === 0 ? (
+      {error && (
+        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+          Cargando tus aulas…
+        </p>
+      ) : classes.length === 0 ? (
         <p className="rounded-3xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-600 dark:border-[#2A3347] dark:text-slate-300">
           Aún no perteneces a ningún aula. Pide el código a tu profesor y pulsa «Unirme a un aula».
         </p>
@@ -96,7 +124,6 @@ export function MisClasesPage({ onExplainToFeyn }: MisClasesPageProps) {
           key={openTopic.id}
           classroom={selected}
           topic={openTopic}
-          classes={classes}
           profile={profile}
           onBack={() => setOpenTopicId(null)}
           onExplainToFeyn={onExplainToFeyn}

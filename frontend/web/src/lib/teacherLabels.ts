@@ -12,6 +12,7 @@ export const STATUS_META: Record<TopicStatus, { label: string; tone: string }> =
 };
 
 export function formatLongDate(iso: string): string {
+  if (!iso) return "Sin fecha";
   return new Date(`${iso}T00:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
 }
 

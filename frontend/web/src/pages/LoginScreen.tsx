@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { GraduationCap, Loader2, LogIn, Moon, Sun, UserRound } from "lucide-react";
+import { GraduationCap, Loader2, LogIn, Moon, Sun, UserPlus, UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.ts";
 import { isDemoMode } from "../services/auth.ts";
 import type { Role } from "../types/auth.ts";
@@ -14,16 +14,25 @@ const FIELD =
   "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-[#2A3347] dark:bg-[#161E30] dark:text-white";
 
 export function LoginScreen({ dark, onToggleTheme }: LoginScreenProps) {
-  const { signIn, signInDemo, error } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInDemo, error } = useAuth();
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"password" | Role | null>(null);
+  const [busy, setBusy] = useState<"password" | "google" | Role | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || !email.trim() || !password) return;
     setBusy("password");
-    await signIn(email.trim(), password);
+    if (mode === "signup") await signUp(email.trim(), password);
+    else await signIn(email.trim(), password);
+    setBusy(null);
+  }
+
+  async function google() {
+    if (busy) return;
+    setBusy("google");
+    await signInWithGoogle();
     setBusy(null);
   }
 
@@ -73,7 +82,7 @@ export function LoginScreen({ dark, onToggleTheme }: LoginScreenProps) {
             Contraseña
             <input
               type="password"
-              autoComplete="current-password"
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={FIELD}
@@ -84,8 +93,30 @@ export function LoginScreen({ dark, onToggleTheme }: LoginScreenProps) {
             disabled={busy !== null || !email.trim() || !password}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-blue-500 text-sm font-semibold text-white transition-colors duration-150 hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 dark:focus-visible:ring-offset-[#131A29]"
           >
-            {busy === "password" ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" strokeWidth={1.75} />}
-            Iniciar sesión
+            {busy === "password" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : mode === "signup" ? (
+              <UserPlus className="size-4" strokeWidth={1.75} />
+            ) : (
+              <LogIn className="size-4" strokeWidth={1.75} />
+            )}
+            {mode === "signup" ? "Crear cuenta" : "Iniciar sesión"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void google()}
+            disabled={busy !== null}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-slate-200 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none disabled:opacity-50 dark:border-[#2A3347] dark:text-slate-200 dark:hover:bg-white/5"
+          >
+            {busy === "google" && <Loader2 className="size-4 animate-spin" />}
+            Continuar con Google
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode(mode === "signup" ? "signin" : "signup")}
+            className="text-xs font-medium text-blue-600 hover:underline focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:text-blue-300"
+          >
+            {mode === "signup" ? "¿Ya tienes cuenta? Inicia sesión" : "¿Primera vez? Crea tu cuenta"}
           </button>
         </form>
 

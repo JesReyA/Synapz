@@ -44,6 +44,12 @@ export function TeacherLayout({ name, dark, onToggleTheme, onSwitchRole, onSignO
         <div className="mx-auto flex max-w-6xl flex-col gap-4 md:gap-5">
           <TopHeader name={name.split(" ")[0] ?? name} title={header.title} subtitle={header.subtitle} dark={dark} onToggleTheme={onToggleTheme} />
 
+          {workspace.error && (
+            <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+              {workspace.error}
+            </p>
+          )}
+
           {workspace.loading ? (
             <p role="status" className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
               <Loader2 className="size-4 animate-spin" />

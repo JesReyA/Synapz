@@ -2,8 +2,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
 from app.core.db import close_pool
-from app.routers import adaptive, feyn
+from app.routers import adaptive, classrooms, feyn, lessons, materials
 
 
 @asynccontextmanager
@@ -22,11 +23,7 @@ app = FastAPI(
 # Configuración de CORS para permitir solicitudes desde el frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "https://synapz-jade.vercel.app",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -35,6 +32,10 @@ app.add_middleware(
 # Include la ruta de feyn
 app.include_router(feyn.router)
 app.include_router(adaptive.router)
+app.include_router(classrooms.me_router)
+app.include_router(classrooms.router)
+app.include_router(materials.router)
+app.include_router(lessons.router)
 
 
 @app.get("/")

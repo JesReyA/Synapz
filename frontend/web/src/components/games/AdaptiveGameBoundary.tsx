@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { GameSessionContext } from "../../context/gameSessionContextValue.ts";
 import type { GameSessionValue } from "../../context/gameSessionContextValue.ts";
 import { useGameTelemetry } from "../../hooks/useGameTelemetry.ts";
-import { fetchDifficulty } from "../../services/mockAdaptive.ts";
+import { fetchDifficulty } from "../../services/adaptiveApi.ts";
 import type { DifficultyLevel, UxAdaptationFlags } from "../../types/adaptive.ts";
 import type { GameId } from "../../types/games.ts";
 

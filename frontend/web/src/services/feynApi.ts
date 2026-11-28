@@ -1,5 +1,5 @@
 import type { FeynChatRequest, FeynChatResult } from "../types/feyn.ts";
-import { API_URL } from "./api.ts";
+import { ApiRequestError, apiFetch } from "./api.ts";
 
 const TIMEOUT_MS = 30_000;
 
@@ -37,40 +37,33 @@ function parseResponse(data: unknown): FeynChatResult {
 
 /** `POST /api/feyn/chat` (API_CONTRACT.md §2.5.1). */
 export async function sendExplanationToFeyn(request: FeynChatRequest, signal?: AbortSignal): Promise<FeynChatResult> {
-  if (!API_URL) {
-    throw new FeynApiError("CONFIG", "Falta configurar VITE_API_URL para hablar con Feyn.");
-  }
-
-  if (signal?.aborted) throw new FeynApiError("ABORTED", "Solicitud cancelada.");
-
-  const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  signal?.addEventListener("abort", onAbort);
-  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
-
   try {
-    const response = await fetch(`${API_URL}/api/feyn/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new FeynApiError(
-        "SERVER",
-        response.status >= 500
-          ? "Feyn no está disponible en este momento. Intenta de nuevo en unos segundos."
-          : "No pude enviar tu explicación. Revísala e intenta de nuevo.",
-      );
-    }
-    return parseResponse(await response.json());
+    const data = await apiFetch<unknown>("/api/feyn/chat", { method: "POST", body: request, signal, timeoutMs: TIMEOUT_MS });
+    return parseResponse(data);
   } catch (err) {
     if (err instanceof FeynApiError) throw err;
-    if (signal?.aborted) throw new FeynApiError("ABORTED", "Solicitud cancelada.");
-    if (controller.signal.aborted) throw new FeynApiError("TIMEOUT", "Feyn tardó demasiado en responder. Intenta de nuevo.");
-    throw new FeynApiError("NETWORK", "No pude conectar con el servidor de Feyn. Revisa tu conexión.");
-  } finally {
-    window.clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
+    if (!(err instanceof ApiRequestError)) throw new FeynApiError("NETWORK", "No pude conectar con el servidor de Feyn. Revisa tu conexión.");
+    switch (err.code) {
+      case "ABORTED":
+        throw new FeynApiError("ABORTED", "Solicitud cancelada.");
+      case "CONFIG":
+        throw new FeynApiError("CONFIG", "Falta configurar VITE_API_URL para hablar con Feyn.");
+      case "TIMEOUT":
+        throw new FeynApiError("TIMEOUT", "Feyn tardó demasiado en responder. Intenta de nuevo.");
+      case "NETWORK":
+        throw new FeynApiError("NETWORK", "No pude conectar con el servidor de Feyn. Revisa tu conexión.");
+      case "NO_TEACHER_MATERIAL":
+      case "UNAUTHORIZED":
+      case "FORBIDDEN":
+      case "NOT_FOUND":
+        throw new FeynApiError("SERVER", err.message);
+      default:
+        throw new FeynApiError(
+          "SERVER",
+          err.status >= 500
+            ? "Feyn no está disponible en este momento. Intenta de nuevo en unos segundos."
+            : "No pude enviar tu explicación. Revísala e intenta de nuevo.",
+        );
+    }
   }
 }

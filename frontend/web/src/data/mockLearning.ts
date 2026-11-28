@@ -17,8 +17,8 @@ import type {
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const CLASSROOM_ID = "c-mate";
-const TOPIC_FRACTIONS = { classroom_id: CLASSROOM_ID, topic_id: "t-mate-1", title: "Fracciones y operaciones" };
-const TOPIC_DECIMALS = { classroom_id: CLASSROOM_ID, topic_id: "t-mate-2", title: "Números decimales" };
+const TOPIC_FRACTIONS = { classroom_id: CLASSROOM_ID, topic_id: "t-mate-1", title: "Fracciones y operaciones", has_material: true };
+const TOPIC_DECIMALS = { classroom_id: CLASSROOM_ID, topic_id: "t-mate-2", title: "Números decimales", has_material: true };
 
 /* ===================== Lección 1: Fracciones ===================== */
 
