@@ -55,6 +55,11 @@ export function useSlidingPuzzle(): SlidingPuzzleApi {
   const won = isSolved(game.board);
   const started = game.moves > 0;
   const { elapsed, reset: resetTimer } = useGameTimer(started && !won);
+  useReportOutcome(won, () => ({
+    level: null,
+    completed: true,
+    metrics: { moves: game.moves, elapsed_s: elapsed },
+  }));
 
   const commit = useCallback((next: PuzzleState, memoryNext: SlideSignalMemory) => {
     latest.current = next;

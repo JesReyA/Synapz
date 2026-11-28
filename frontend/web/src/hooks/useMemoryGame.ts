@@ -47,6 +47,14 @@ export function useMemoryGame(): MemoryGameApi {
   const locked = isLocked(state);
   const timer = useGameTimer(started && !finished);
   const resetTimer = timer.reset;
+  useReportOutcome(finished, () => {
+    const { rows, cols } = MEMORY_LEVELS[difficulty];
+    return {
+      level: difficulty,
+      completed: true,
+      metrics: { attempts: state.attempts, pairs: (rows * cols) / 2, elapsed_s: timer.elapsed },
+    };
+  });
 
   const commit = useCallback((next: MemoryState) => {
     latest.current = next;

@@ -68,6 +68,7 @@ export function TeacherLayout({ name, dark, onToggleTheme, onSwitchRole, onSignO
                   onCreateClassroom={workspace.createClassroom}
                   onAddTopic={workspace.addTopic}
                   onUploadMaterial={workspace.uploadMaterial}
+                  onRemoveMaterial={workspace.removeMaterial}
                 />
               )}
               {view === "reportes" && (

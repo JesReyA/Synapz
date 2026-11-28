@@ -67,6 +67,11 @@ export function useTetris(): TetrisApi {
   );
 
   const { status, level } = state;
+  useReportOutcome(status === "over", () => ({
+    level: null,
+    completed: true,
+    metrics: { lines: state.lines, score: state.score, level: state.level },
+  }));
   useEffect(() => {
     if (status !== "playing") return undefined;
     // El tic pasa por `play` para leer el último estado de la referencia y

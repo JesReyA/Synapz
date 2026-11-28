@@ -42,6 +42,12 @@ export function useMinesweeper(): UseMinesweeper {
   const [flagMode, setFlagMode] = useState(false);
   const timer = useGameTimer(state.status === "playing");
   const resetTimer = timer.reset;
+  const finished = state.status === "won" || state.status === "lost";
+  useReportOutcome(finished, () => ({
+    level: difficulty,
+    completed: state.status === "won",
+    metrics: { flags_placed: state.flags, elapsed_s: timer.elapsed },
+  }));
 
   // Último estado calculado. Solo se lee y escribe dentro de callbacks, nunca durante el render.
   const latest = useRef<MineState | null>(null);
@@ -99,7 +105,7 @@ export function useMinesweeper(): UseMinesweeper {
     flagMode,
     elapsed: timer.elapsed,
     minesLeft: state.mines - state.flags,
-    finished: state.status === "won" || state.status === "lost",
+    finished,
     open,
     flag,
     toggleFlagMode,

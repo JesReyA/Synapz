@@ -26,6 +26,7 @@ export default function App() {
       {!loading && !user && <LoginScreen dark={dark} onToggleTheme={toggleTheme} />}
       {!loading && user && role === "student" && (
         <StudentLayout
+          initialView={user.onboarding_completed ? "inicio" : "clases"}
           name={user.full_name}
           dark={dark}
           onToggleTheme={toggleTheme}

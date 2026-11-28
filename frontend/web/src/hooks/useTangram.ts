@@ -95,6 +95,7 @@ export function useTangram() {
   const complete = useMemo(() => isFigureComplete(pieces, figure), [pieces, figure]);
   const selected = useMemo(() => pieces.find((p) => p.id === selectedId) ?? null, [pieces, selectedId]);
   const { elapsed, reset: resetTimer } = useGameTimer(started && !complete);
+  useReportOutcome(complete, () => ({ level: null, completed: true, metrics: { elapsed_s: elapsed } }));
 
   // Últimas piezas calculadas y gesto de arrastre en curso. Solo se leen y escriben dentro de
   // callbacks, nunca durante el render.
