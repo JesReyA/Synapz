@@ -88,12 +88,24 @@ export function polygonOf(placement: TanPlacement): Point[] {
   });
 }
 
-/** Ajusta el centro de la pieza a la rejilla. */
+/**
+ * Ajusta la pieza a la rejilla alineando su primer vértice (`polygonOf(placement)[0]`), no su
+ * centroide. Los vértices de todas las siluetas están en múltiplos de 0.25, pero el centroide de los
+ * triángulos cae en tercios, y alinearlo desviaría la pieza hasta 0.083 de su hueco. Con el vértice,
+ * una pieza con el giro y el volteo correctos, soltada a menos de la mitad del paso por eje de su
+ * hueco, queda exactamente sobre él. Es idempotente (el vértice ya está en la rejilla) y conserva
+ * id, tipo, giro y volteo; un desplazamiento de un paso entero la mantiene ajustada.
+ */
 export function snap(placement: TanPlacement, step: number = DEFAULT_SNAP_STEP): TanPlacement {
+  const anchor = polygonOf(placement)[0];
+  if (!anchor) return placement;
+  // `+ 0` evita el cero negativo.
+  const targetX = Math.round(anchor.x / step) * step + 0;
+  const targetY = Math.round(anchor.y / step) * step + 0;
   return {
     ...placement,
-    x: Math.round(placement.x / step) * step + 0,
-    y: Math.round(placement.y / step) * step + 0,
+    x: placement.x + (targetX - anchor.x),
+    y: placement.y + (targetY - anchor.y),
   };
 }
 
@@ -183,12 +195,18 @@ interface FigureSpec {
   pieces: readonly PieceSpec[];
 }
 
-/** Zona donde se dibujan las siluetas (cada figura queda centrada en ella). */
-export const FIGURE_AREA: Rect = { x: 0, y: 0, width: 9, height: 6 };
-/** Zona de reserva donde empiezan las piezas, debajo de las siluetas. */
-export const RESERVE_AREA: Rect = { x: 0, y: 6.5, width: 9, height: 6.5 };
-/** Unión de la zona de siluetas y la reserva. */
-export const BOARD_AREA: Rect = { x: 0, y: 0, width: 9, height: 13 };
+/**
+ * Zona donde se dibujan las siluetas (cada figura queda centrada en ella). El Pez, la figura más
+ * alta (5), deja 0.25 de margen arriba y abajo; el Triángulo grande, la más ancha (8), deja 0.5.
+ */
+export const FIGURE_AREA: Rect = { x: 0, y: 0, width: 9, height: 5.5 };
+/**
+ * Zona de reserva donde empiezan las piezas, justo debajo de las siluetas. Su alto (5) es el de la
+ * colocación de `initialLayout()`: dos filas de 2 con un hueco de 0.5 y márgenes de 0.25.
+ */
+export const RESERVE_AREA: Rect = { x: 0, y: 5.5, width: 9, height: 5 };
+/** Unión de la zona de siluetas y la reserva (proporción 9 × 10.5). */
+export const BOARD_AREA: Rect = { x: 0, y: 0, width: 9, height: 10.5 };
 
 /**
  * Cada figura se define con los vértices de sus 7 piezas, en una rejilla entera. Las colocaciones
@@ -284,44 +302,92 @@ export const FIGURES: readonly TangramFigure[] = FIGURE_SPECS.map(buildFigure);
 /* ---------- Reserva ---------- */
 
 const RESERVE_GAP = 0.5;
-const RESERVE_ROWS: readonly (readonly string[])[] = [
-  ["large-1", "large-2"],
-  ["medium-1", "small-1", "small-2", "square-1"],
-  ["parallelogram-1"],
-];
 
-/** Giro con el que cada pieza empieza en la reserva (el cuadrado a 45° queda apoyado en un lado). */
-function reserveRotation(kind: TanKind): number {
-  return kind === "square" ? 45 : 0;
+/** Pieza dentro de un bloque: giro inicial y esquina superior izquierda de su caja dentro del bloque. */
+interface ReserveItem {
+  id: string;
+  rotation: number;
+  left: number;
+  top: number;
 }
 
-/** Las 7 piezas repartidas en filas dentro de la zona de reserva, sin solaparse. */
+/**
+ * Dos filas de bloques. Fila 1: los dos triángulos grandes entrelazados (uno con la base arriba y
+ * otro girado 180°, desplazado 2 a la derecha: bloque de 6×2 en lugar de 8×2) y el mediano.
+ * Fila 2: los dos pequeños apilados (2×2), el cuadrado a 45° (apoyado en un lado) y el paralelogramo.
+ */
+const RESERVE_ROWS: readonly (readonly (readonly ReserveItem[])[])[] = [
+  [
+    [
+      { id: "large-1", rotation: 0, left: 0, top: 0 },
+      { id: "large-2", rotation: 180, left: 2, top: 0 },
+    ],
+    [{ id: "medium-1", rotation: 0, left: 0, top: 0 }],
+  ],
+  [
+    [
+      { id: "small-1", rotation: 0, left: 0, top: 0 },
+      { id: "small-2", rotation: 0, left: 0, top: 1 },
+    ],
+    [{ id: "square-1", rotation: 45, left: 0, top: 0 }],
+    [{ id: "parallelogram-1", rotation: 0, left: 0, top: 0 }],
+  ],
+];
+
+interface ReserveBlock {
+  /** Pieza con `x`/`y` relativos a la esquina superior izquierda del bloque. */
+  pieces: TanPlacement[];
+  width: number;
+  height: number;
+}
+
+function buildReserveBlock(items: readonly ReserveItem[]): ReserveBlock {
+  const pieces: TanPlacement[] = [];
+  let width = 0;
+  let height = 0;
+  for (const item of items) {
+    const entry = TAN_SET.find((t) => t.id === item.id);
+    if (!entry) continue;
+    const origin: TanPlacement = {
+      id: entry.id,
+      kind: entry.kind,
+      x: 0,
+      y: 0,
+      rotation: item.rotation,
+      flipped: false,
+    };
+    const box = boundsOfPoints(polygonOf(origin));
+    pieces.push({ ...origin, x: item.left - box.x, y: item.top - box.y });
+    width = Math.max(width, item.left + box.width);
+    height = Math.max(height, item.top + box.height);
+  }
+  return { pieces, width, height };
+}
+
+/**
+ * Las 7 piezas repartidas en dos filas dentro de la zona de reserva, sin solaparse. Cada fila queda
+ * centrada, con huecos de `RESERVE_GAP` entre bloques y entre filas, y el conjunto centrado en vertical.
+ */
 export function initialLayout(): TanPlacement[] {
+  const rows = RESERVE_ROWS.map((row) => {
+    const blocks = row.map(buildReserveBlock);
+    const width = blocks.reduce((sum, b) => sum + b.width, 0) + RESERVE_GAP * (blocks.length - 1);
+    const height = blocks.reduce((max, b) => Math.max(max, b.height), 0);
+    return { blocks, width, height };
+  });
+  const totalHeight = rows.reduce((sum, r) => sum + r.height, 0) + RESERVE_GAP * (rows.length - 1);
   const result: TanPlacement[] = [];
-  let top = RESERVE_AREA.y + RESERVE_GAP / 2;
-  for (const row of RESERVE_ROWS) {
-    const items = row.flatMap((id) => {
-      const entry = TAN_SET.find((t) => t.id === id);
-      if (!entry) return [];
-      const origin: TanPlacement = {
-        id: entry.id,
-        kind: entry.kind,
-        x: 0,
-        y: 0,
-        rotation: reserveRotation(entry.kind),
-        flipped: false,
-      };
-      return [{ origin, box: boundsOfPoints(polygonOf(origin)) }];
-    });
-    const rowWidth = items.reduce((sum, it) => sum + it.box.width, 0) + RESERVE_GAP * (items.length - 1);
-    let left = RESERVE_AREA.x + (RESERVE_AREA.width - rowWidth) / 2;
-    let rowHeight = 0;
-    for (const { origin, box } of items) {
-      result.push({ ...origin, x: left - box.x, y: top - box.y });
-      left += box.width + RESERVE_GAP;
-      rowHeight = Math.max(rowHeight, box.height);
+  let top = RESERVE_AREA.y + (RESERVE_AREA.height - totalHeight) / 2;
+  for (const row of rows) {
+    let left = RESERVE_AREA.x + (RESERVE_AREA.width - row.width) / 2;
+    for (const block of row.blocks) {
+      const blockTop = top + (row.height - block.height) / 2;
+      for (const piece of block.pieces) {
+        result.push({ ...piece, x: left + piece.x, y: blockTop + piece.y });
+      }
+      left += block.width + RESERVE_GAP;
     }
-    top += rowHeight + RESERVE_GAP;
+    top += row.height + RESERVE_GAP;
   }
   return result;
 }

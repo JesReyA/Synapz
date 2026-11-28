@@ -564,7 +564,20 @@ Dos jugadores en el mismo dispositivo, sin IA ni reloj. Las blancas van abajo. R
 #### 7.4.4 Tangram (`TangramGame`, `TangramBoard`)
 
 - **Figuras.** Cuatro, en botones de píldora (`role="group"` "Figura objetivo", `aria-pressed`): Cuadrado, Triángulo grande, Casa y Pez. Activa: `bg-blue-600 text-white dark:bg-blue-500`. Inactiva: `bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-[#1B2438] dark:text-blue-100`. Cambiar de figura reinicia las piezas y el reloj.
-- **Tablero.** `<svg>` con `viewBox` de 9×13 unidades (`BOARD_AREA`), `w-full max-w-[32rem] select-none rounded-2xl bg-slate-50 dark:bg-[#161E30]`. Arriba, la silueta objetivo (`fill-slate-200 dark:fill-[#2A3347]`); abajo, la zona de reserva con borde punteado (`stroke-slate-300 dark:stroke-[#2A3347]`) donde empiezan las 7 piezas.
+- **Tablero.** `<svg>` con `viewBox` de 9×10.5 unidades (`BOARD_AREA`, proporción 6:7). Arriba, la silueta objetivo (`FIGURE_AREA`, 9×5.5; `fill-slate-200 dark:fill-[#2A3347]`); debajo, la zona de reserva con borde punteado (`RESERVE_AREA`, 9×5; `stroke-slate-300 dark:stroke-[#2A3347]`) donde empiezan las 7 piezas. Las figuras quedan centradas en su zona, con márgenes de al menos 0.25 unidades.
+- **Tamaño en pantalla.** Clase `BOARD_CLASS` en `TangramBoard.tsx`, literal: `aspect-[9/10.5] h-auto w-[min(100%,27rem,calc(70svh*9/10.5))] select-none rounded-2xl bg-slate-50 dark:bg-[#161E30]`.
+  - `aspect-[9/10.5]` hace que el cuadro tenga la proporción del `viewBox`, así que el fondo no deja bandas vacías.
+  - El ancho es el menor de tres valores: el disponible (`100%`), `27rem` (432 px, es decir 48 px por unidad) y el que da una altura de `70svh` (`70svh·9/10.5`), para que el cuadro completo quepa en pantallas bajas.
+  - Silueta y piezas viven en el mismo `viewBox`, así que comparten una sola escala. Es de 48 px por unidad cuando hay espacio y baja al estrechar la pantalla:
+
+    | Ancho de pantalla | Escala aproximada |
+    | ----------------- | ----------------- |
+    | 320 px            | 25 px por unidad  |
+    | 375 px            | 31 px por unidad  |
+    | 768 px o más      | 48 px por unidad  |
+
+  - Los números 9 y 10.5 de `BOARD_CLASS` se escriben a mano (Tailwind necesita clases literales) y deben coincidir con `BOARD_AREA` en `lib/games/tangram.ts`. Si cambia el `viewBox`, hay que actualizar también la clase.
+- **Reserva inicial** (`initialLayout()`), sin solapes ni recortes, con márgenes de 0.25 unidades hasta el borde de la reserva. Fila superior: los dos triángulos grandes entrelazados (uno girado 180° y desplazado 2 unidades, en un bloque de 6×2) y el mediano. Fila inferior: los dos pequeños apilados, el cuadrado girado 45° y el paralelogramo.
 - **Colores de las piezas** (relleno y contorno, `PIECE_COLOR` en `TangramBoard.tsx`):
 
   | Pieza              | Claro                                | Oscuro                                      |
@@ -579,12 +592,12 @@ Dos jugadores en el mismo dispositivo, sin IA ni reloj. Las blancas van abajo. R
 
 - **Estados de la pieza.** Normal: contorno de su color, trazo 0.06. Seleccionada: contorno `stroke-slate-900 dark:stroke-white`, trazo 0.14. Bien colocada: contorno `stroke-emerald-500 dark:stroke-emerald-400`, que tiene prioridad sobre el de seleccionada. El resultado no depende solo del color: la pieza seleccionada tiene el trazo más grueso y el contador "Piezas bien colocadas N/7" se actualiza en el `GameShell`. Durante el arrastre, la pieza se vuelve a dibujar encima de las demás.
 - **Controles.**
-  - Ratón y toque: arrastrar con Pointer Events (`setPointerCapture`; `touch-none` en las piezas para que la página no se desplace). Al soltar, el centro de la pieza se ajusta a una rejilla de 0.25 y la pieza se mantiene dentro del tablero.
+  - Ratón y toque: arrastrar con Pointer Events (`setPointerCapture`; `touch-none` en las piezas para que la página no se desplace). Al soltar, la pieza se ajusta a una rejilla de 0.25 unidades aplicada a un vértice (el primero de su polígono), no a su centroide, y se mantiene dentro del tablero. Así, una pieza con el giro y el volteo correctos soltada a menos de 0.125 unidades por eje de su hueco queda exactamente sobre él.
   - Rotación en pasos de 45°: botones "↺ 45°" (`RotateCcw`, `aria-label="Rotar a la izquierda"`) y "↻ 45°" (`RotateCw`, "Rotar a la derecha"), y las teclas `Q` (izquierda) y `E` (derecha).
   - Volteo: botón "Voltear" (`FlipHorizontal`) y tecla `F`. Solo actúa sobre el paralelogramo; con otra pieza el botón queda deshabilitado.
   - Teclado: cada pieza es `role="button"` con `tabIndex={0}`; al recibir el foco se selecciona, y Enter o Espacio también la seleccionan. Con una pieza seleccionada, las flechas la mueven un paso de 0.25. Las teclas se escuchan en el contenedor del juego (`role="group"`, `tabIndex={0}`), no en `window`.
   - Los botones de rotación y volteo (`SECONDARY_BUTTON` con `disabled:opacity-50`) se deshabilitan sin pieza seleccionada o con la figura completa.
-- **Validación.** Una pieza cuenta como bien colocada si su polígono coincide con un hueco de su mismo tipo con tolerancia de 0.2 unidades. Las dos piezas grandes y las dos pequeñas son intercambiables; el cuadrado girado 90° coincide y el paralelogramo volteado no.
+- **Validación.** Una pieza cuenta como bien colocada si su polígono coincide con un hueco de su mismo tipo con tolerancia de 0.2 unidades (sin cambios por el ajuste de la rejilla). Las dos piezas grandes y las dos pequeñas son intercambiables; el cuadrado girado 90° coincide y el paralelogramo volteado no.
 - **Datos y estados.** Reloj (arranca al mover, girar o voltear una pieza por primera vez) y "Piezas bien colocadas N/7". Texto: "Arrastra las piezas para llenar la silueta." Al completar: "¡Figura completa en mm:ss!" (`success`); las piezas dejan de moverse. Botón "Reiniciar figura".
 
 #### 7.4.5 Tetris (`TetrisGame`, `TetrisBoard`, `TetrisNext`)

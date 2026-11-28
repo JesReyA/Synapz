@@ -49,6 +49,17 @@ const FALLBACK_COLOR = "fill-slate-400 stroke-slate-600 dark:fill-slate-500 dark
 const MATCHED_STROKE = "stroke-emerald-500 dark:stroke-emerald-400";
 const SELECTED_STROKE = "stroke-slate-900 dark:stroke-white";
 
+/**
+ * Tamaño del tablero en pantalla. Las clases de Tailwind deben ser literales, así que los números
+ * van escritos a mano y han de coincidir con `BOARD_AREA` (9 × 10.5 unidades):
+ * - `aspect-[9/10.5]` fija la proporción del `viewBox` (el fondo no deja bandas a los lados).
+ * - El ancho es el menor de: el disponible (`100%`), 27rem (432 px = 48 px por unidad) y el que da una
+ *   altura de 70svh (`70svh × 9 / 10.5`), para que el cuadro completo quepa en pantallas bajas.
+ * - `h-auto` deja que la altura salga de la proporción, de modo que el ancho manda sobre la altura.
+ */
+const BOARD_CLASS =
+  "aspect-[9/10.5] h-auto w-[min(100%,27rem,calc(70svh*9/10.5))] select-none rounded-2xl bg-slate-50 dark:bg-[#161E30]";
+
 const STROKE_NORMAL = 0.06;
 const STROKE_SELECTED = 0.14;
 
@@ -158,7 +169,7 @@ export function TangramBoard({
       viewBox={`${BOARD_AREA.x} ${BOARD_AREA.y} ${BOARD_AREA.width} ${BOARD_AREA.height}`}
       role="group"
       aria-label={`Tablero del Tangram: figura ${figure.name}`}
-      className="w-full max-w-[32rem] select-none rounded-2xl bg-slate-50 dark:bg-[#161E30]"
+      className={BOARD_CLASS}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}

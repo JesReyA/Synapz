@@ -1,0 +1,87 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Nuevas medidas del cuadro y reserva compacta": [
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795884718581
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795884725284
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795886696376
+      }
+    ],
+    "1.2 Proporción, escala y altura del tablero": [
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795884718613
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795886696410
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795887355882
+      }
+    ],
+    "2.1 Documentar el tamaño en DESIGN.md": [
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795884718634
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795887355944
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795887435540
+      }
+    ],
+    "2.2 Verificación final": [
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795884718666
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795887436090
+      },
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795889537339
+      }
+    ],
+    "1. Geometría y presentación del cuadro": [
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795887355909
+      }
+    ],
+    "2. Documentación y verificación": [
+      {
+        "executionId": "4164f557-995e-4ec8-ba61-52b522e61cdb",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795889537366
+      }
+    ]
+  }
+}

@@ -23,6 +23,8 @@ export interface TanPlacement {
   /** Reflejo respecto al eje vertical local, antes de rotar. Solo tiene efecto en el paralelogramo. */
   flipped: boolean;
 }
+/** Cómo se movió una pieza: arrastre con el puntero o una acción de teclado. */
+export type TangramVia = "drag" | "nudge" | "rotate" | "flip";
 /** Figura objetivo: la silueta es la unión de las 7 colocaciones de `solution`. */
 export interface TangramFigure {
   id: string;
