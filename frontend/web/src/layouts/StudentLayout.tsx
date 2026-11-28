@@ -26,6 +26,8 @@ const HEADERS: Record<Exclude<View, "inicio">, { title: string; subtitle: string
 };
 
 interface StudentLayoutProps {
+  /** Pantalla inicial: "clases" si aún no completó su perfil de aprendizaje, "inicio" en otro caso. */
+  initialView?: "inicio" | "clases";
   name: string;
   dark: boolean;
   onToggleTheme: () => void;
@@ -33,8 +35,8 @@ interface StudentLayoutProps {
   onSignOut: () => void;
 }
 
-export function StudentLayout({ name, dark, onToggleTheme, onSwitchRole, onSignOut }: StudentLayoutProps) {
-  const [view, setView] = useState<View>("inicio");
+export function StudentLayout({ initialView = "inicio", name, dark, onToggleTheme, onSwitchRole, onSignOut }: StudentLayoutProps) {
+  const [view, setView] = useState<View>(initialView);
   const [feynOpen, setFeynOpen] = useState(false);
   const [feynTopic, setFeynTopic] = useState<FeynTopicContext | null>(null);
   const [feynCatalog] = useState(listFeynTopics);

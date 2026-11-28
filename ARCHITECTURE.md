@@ -64,7 +64,7 @@ Reglas:
 6. Iconos solo de `lucide-react`. Gráficas solo de `recharts`, dentro de `ResponsiveContainer` con un padre de altura explícita.
 7. Rutas con `react-router` cuando se añada la segunda pantalla. Rutas protegidas por rol (`teacher`/`student`).
 
-Variables de entorno del frontend: `VITE_API_URL` (URL del backend en Render), `VITE_FOUNDATHYON_AUTH_URL` (`https://api.foundathyon.com`) y `VITE_DEMO_MODE`. Nunca se exponen `DATABASE_URL`, `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY`: viven solo en `backend/`.
+Variables de entorno del frontend: `VITE_API_URL` (URL del backend en Render), `VITE_FOUNDATHYON_PUBLISHABLE_KEY` (llave publicable `pk_live_...`, pública por diseño; `index.html` la pasa al script `accounts.js` del componente `<accounts-sign-in>`) y `VITE_DEMO_MODE`. Nunca se exponen `DATABASE_URL`, `SUPABASE_URL` ni `SUPABASE_SERVICE_ROLE_KEY`: viven solo en `backend/`.
 
 ## 3. Backend (`backend/`)
 
@@ -80,7 +80,7 @@ Variables de entorno del frontend: `VITE_API_URL` (URL del backend en Render), `
 ```
 app/
 ├── main.py            # Crea la app, CORS, registra routers
-├── core/              # config, security.py (validación del token de Foundathyon, rol y alta del perfil), db.py (conexión a PostgreSQL con `DATABASE_URL`), supabase_client.py (solo Storage). Falta el cliente Gemini (hoy en services/gemini_service.py)
+├── core/              # config, auth.py (validación de la sesión contra Foundathyon, rol y alta del perfil), db.py (conexión a PostgreSQL con `DATABASE_URL`), supabase_client.py (solo Storage). Falta el cliente Gemini (hoy en services/gemini_service.py)
 ├── routers/           # Un archivo por dominio: materials, lessons, reading, feyn, math, reports
 ├── services/          # Lógica de negocio y llamadas a PostgreSQL, Gemini y Supabase Storage. Sin objetos Request/Response de FastAPI
 └── schemas/           # Modelos Pydantic de entrada y salida (espejo de API_CONTRACT.md)
@@ -91,7 +91,7 @@ Reglas:
 2. Todo endpoint declara `response_model` y un `Request` Pydantic. No se devuelven `dict` sueltos.
 3. Todo endpoint (salvo `/health`) exige `Authorization: Bearer <token de sesión de Foundathyon>`. El backend lo valida, obtiene el UUID del usuario y lee su rol de `public.profiles.role` (nunca del token ni del cliente). El rol se comprueba en cada ruta (por ejemplo, subir material solo con `teacher`) junto con la pertenencia al aula.
 4. Salidas de Gemini en JSON estructurado (`response_mime_type="application/json"` con `response_schema`) y validadas con Pydantic antes de responder. Si no validan, se reintenta una vez y se devuelve `502`.
-5. Secretos solo en variables de entorno, en `backend/` y en el panel de Render: `DATABASE_URL`, `FOUNDATHYON_JWT_SECRET` y `FOUNDATHYON_JWT_ALGORITHM` (validación del token de sesión), `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (solo Storage) y `CORS_ORIGINS`. Con `.env.example` actualizado. `backend/.env` no se versiona.
+5. Secretos solo en variables de entorno, en `backend/` y en el panel de Render: `DATABASE_URL`, `FOUNDATHYON_AUTH_URL` y `FOUNDATHYON_PUBLISHABLE_KEY` (validación de la sesión con `GET /jwt/info`), `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (solo Storage) y `CORS_ORIGINS`. Con `.env.example` actualizado. `backend/.env` no se versiona.
 6. Límites: tamaño máximo de archivos (PDF/PPTX 20 MB, audio 10 MB), tipos MIME permitidos, y tope de caracteres enviados a Gemini.
 7. `backend/requirements.txt` hoy es un volcado de un entorno con paquetes ajenos (keras, tensorboard, customtkinter, …). Se reemplaza por solo las dependencias del proyecto (`fastapi`, `uvicorn`, `pydantic-settings`, `python-multipart`, `pypdf`, `python-pptx`, `google-genai`, `supabase` solo para Storage, un controlador de PostgreSQL como `psycopg`, `pyjwt` y `httpx`).
 
@@ -124,8 +124,8 @@ Variables de entorno (detalle en `API_CONTRACT.md` y en cada `.env.example`):
 
 | Dónde | Variables |
 |---|---|
-| `backend/` (Render) | `DATABASE_URL`, `FOUNDATHYON_JWT_SECRET`, `FOUNDATHYON_JWT_ALGORITHM`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS` |
-| `frontend/web/` (Vercel) | `VITE_API_URL`, `VITE_FOUNDATHYON_AUTH_URL`, `VITE_DEMO_MODE` |
+| `backend/` (Render) | `DATABASE_URL`, `FOUNDATHYON_AUTH_URL`, `FOUNDATHYON_PUBLISHABLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS` |
+| `frontend/web/` (Vercel) | `VITE_API_URL`, `VITE_FOUNDATHYON_PUBLISHABLE_KEY`, `VITE_DEMO_MODE` |
 ## 5. Regla de Oro de IA
 
 **Feyn nunca inventa el rumbo del curso.** Todo contenido, explicación, lectura temática y evaluación se ancla estrictamente al temario y al material que subió el profesor.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Check, Copy, FilePlus2, Loader2, Plus } from "lucide-react";
+import { Check, Copy, FilePlus2, Loader2, Plus, Trash2 } from "lucide-react";
 import { KIND_LABEL, STATUS_META, formatChars, formatLongDate } from "../../lib/teacherLabels.ts";
 import type {
   CreateClassroomInput,
@@ -22,6 +22,7 @@ interface CreateClassAndMaterialModalProps {
   onCreateClassroom: (input: CreateClassroomInput) => Promise<TeacherClassroomSummary>;
   onAddTopic: (classroomId: string, input: CreateTopicInput) => Promise<TeacherTopic>;
   onUploadMaterial: (classroomId: string, topicId: string, file: File) => Promise<UploadMaterialResponse>;
+  onRemoveMaterial: (classroomId: string, topicId: string, materialId: string) => Promise<void>;
 }
 
 const AREAS: { id: SubjectArea; label: string }[] = [
@@ -71,10 +72,27 @@ function InviteCode({ code }: { code: string }) {
 function TopicCard({
   topic,
   onUpload,
+  onRemove,
 }: {
   topic: TeacherTopic;
   onUpload: (file: File) => Promise<UploadMaterialResponse>;
+  onRemove: (materialId: string) => Promise<void>;
 }) {
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  async function remove(materialId: string) {
+    setRemoving(materialId);
+    setRemoveError(null);
+    try {
+      await onRemove(materialId);
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : "No se pudo eliminar el archivo.");
+    } finally {
+      setRemoving(null);
+    }
+  }
+
   const status = STATUS_META[topic.status];
   const chars = topic.material_files.reduce((s, f) => s + f.chars, 0);
   return (
@@ -103,12 +121,28 @@ function TopicCard({
           {topic.material_files.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate">{f.filename}</span>
-              <span className={f.chars > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-orange-600 dark:text-amber-400"}>
-                {f.chars > 0 ? `${formatChars(f.chars)} caracteres` : "Sin texto extraíble"}
+              <span className="flex shrink-0 items-center gap-2">
+                <span className={f.chars > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-orange-600 dark:text-amber-400"}>
+                  {f.chars > 0 ? `${formatChars(f.chars)} caracteres` : "Sin texto extraíble"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void remove(f.id)}
+                  disabled={removing !== null}
+                  aria-label={`Eliminar ${f.filename}`}
+                  className="rounded-md p-1 text-slate-400 transition-colors hover:text-red-600 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none disabled:opacity-50 dark:hover:text-red-400"
+                >
+                  {removing === f.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" strokeWidth={1.75} />}
+                </button>
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {removeError && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {removeError}
+        </p>
       )}
       <MaterialDropzone topicTitle={topic.title} onUpload={onUpload} />
     </li>
@@ -122,6 +156,7 @@ export function CreateClassAndMaterialModal({
   onCreateClassroom,
   onAddTopic,
   onUploadMaterial,
+  onRemoveMaterial,
 }: CreateClassAndMaterialModalProps) {
   const [created, setCreated] = useState<TeacherClassroomSummary | null>(null);
   const active = classroom ?? created;
@@ -227,7 +262,12 @@ export function CreateClassAndMaterialModal({
           ) : (
             <ul className="flex flex-col gap-3">
               {topics.map((t) => (
-                <TopicCard key={t.id} topic={t} onUpload={(file) => onUploadMaterial(active.id, t.id, file)} />
+                <TopicCard
+                  key={t.id}
+                  topic={t}
+                  onUpload={(file) => onUploadMaterial(active.id, t.id, file)}
+                  onRemove={(materialId) => onRemoveMaterial(active.id, t.id, materialId)}
+                />
               ))}
             </ul>
           )}

@@ -2,6 +2,7 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, BookOpen, Eye, Headphones, Loader2, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAdaptiveLesson } from "../../hooks/useAdaptiveLesson.ts";
+import { TopicMaterialsPanel } from "./TopicMaterialsPanel.tsx";
 import type {
   ClassroomSummary,
   FeynTopicContext,
@@ -85,6 +86,8 @@ export function AdaptiveLessonView({
         </button>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{topic.title}</h2>
       </header>
+
+      <TopicMaterialsPanel topic={topic} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="radiogroup" aria-label="Formato de la explicación" className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-[#1B2438]">

@@ -1,9 +1,16 @@
 import type { FeynChatRequest, FeynChatResult } from "../types/feyn.ts";
-import { API_URL } from "./api.ts";
+import { API_URL, apiFetch } from "./api.ts";
 
 const TIMEOUT_MS = 30_000;
 
-export type FeynApiErrorCode = "CONFIG" | "NETWORK" | "TIMEOUT" | "SERVER" | "INVALID_RESPONSE" | "ABORTED";
+export type FeynApiErrorCode =
+  | "CONFIG"
+  | "NETWORK"
+  | "TIMEOUT"
+  | "SERVER"
+  | "UNAUTHORIZED"
+  | "INVALID_RESPONSE"
+  | "ABORTED";
 
 /** Error con un mensaje apto para mostrar al alumno. */
 export class FeynApiError extends Error {
@@ -49,12 +56,16 @@ export async function sendExplanationToFeyn(request: FeynChatRequest, signal?: A
   const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${API_URL}/api/feyn/chat`, {
+    // `apiFetch` adjunta el token y, si el backend responde 401, cierra la sesión local.
+    const response = await apiFetch("/api/feyn/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
       signal: controller.signal,
     });
+    if (response.status === 401) {
+      throw new FeynApiError("UNAUTHORIZED", "Tu sesión expiró. Inicia sesión de nuevo para hablar con Feyn.");
+    }
     if (!response.ok) {
       throw new FeynApiError(
         "SERVER",

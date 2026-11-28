@@ -93,7 +93,7 @@ Los dos son privados y no tienen políticas en `storage.objects`: ningún client
 | Variable | Uso |
 |---|---|
 | `DATABASE_URL` | Conexión a Foundathyon PostgreSQL |
-| `FOUNDATHYON_JWT_SECRET` y `FOUNDATHYON_JWT_ALGORITHM` | Validación del token de sesión de Foundathyon (HS256 por defecto). El mecanismo exacto está por confirmar con Foundathyon |
+| `FOUNDATHYON_AUTH_URL` y `FOUNDATHYON_PUBLISHABLE_KEY` | Foundathyon Accounts (`https://api.foundathyon.com/service/accounts/api/v1`) y llave publicable de la aplicación, con las que el backend valida el token del usuario (`GET /jwt/info`) |
 | `SUPABASE_URL` | Proyecto de Supabase, solo Storage |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave `service_role` de Supabase, solo Storage. Nunca en el frontend |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini |

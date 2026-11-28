@@ -20,7 +20,7 @@ Copia `.env.example` a `.env`. Vite incrusta estas variables al compilar: en Ver
 | Variable                    | Uso                                                                                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `VITE_API_URL`              | URL del backend en Render, sin barra final ni `/api` (por ejemplo `https://api.synapz.app`)          |
-| `VITE_FOUNDATHYON_AUTH_URL` | Endpoint de Foundathyon Auth (`https://api.foundathyon.com`) para iniciar sesión con Google o correo |
+| `VITE_FOUNDATHYON_PUBLISHABLE_KEY` | Llave publicable (`pk_live_...`) del componente `<accounts-sign-in>` de Foundathyon. Es pública por diseño |
 | `VITE_DEMO_MODE`            | `true` activa los accesos rápidos de demostración. Debe ser `false` en producción                    |
 
 ## Datos y autenticación

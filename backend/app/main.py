@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.db import close_pool
-from app.routers import adaptive, feyn
+from app.routers import adaptive, classrooms, feyn, me, storage
 
 
 @asynccontextmanager
@@ -35,6 +35,9 @@ app.add_middleware(
 # Include la ruta de feyn
 app.include_router(feyn.router)
 app.include_router(adaptive.router)
+app.include_router(me.router)
+app.include_router(classrooms.router)
+app.include_router(storage.router)
 
 
 @app.get("/")

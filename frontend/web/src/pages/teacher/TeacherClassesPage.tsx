@@ -16,6 +16,7 @@ interface TeacherClassesPageProps {
   onCreateClassroom: (input: CreateClassroomInput) => Promise<TeacherClassroomSummary>;
   onAddTopic: (classroomId: string, input: CreateTopicInput) => Promise<TeacherTopic>;
   onUploadMaterial: (classroomId: string, topicId: string, file: File) => Promise<UploadMaterialResponse>;
+  onRemoveMaterial: (classroomId: string, topicId: string, materialId: string) => Promise<void>;
 }
 
 type Dialog = { mode: "closed" } | { mode: "create" } | { mode: "manage"; classroomId: string };
@@ -44,7 +45,7 @@ function CodeChip({ code }: { code: string }) {
   );
 }
 
-export function TeacherClassesPage({ classrooms, topics, onCreateClassroom, onAddTopic, onUploadMaterial }: TeacherClassesPageProps) {
+export function TeacherClassesPage({ classrooms, topics, onCreateClassroom, onAddTopic, onUploadMaterial, onRemoveMaterial }: TeacherClassesPageProps) {
   const [dialog, setDialog] = useState<Dialog>({ mode: "closed" });
   const managed = dialog.mode === "manage" ? (classrooms.find((c) => c.id === dialog.classroomId) ?? null) : null;
 
@@ -146,6 +147,7 @@ export function TeacherClassesPage({ classrooms, topics, onCreateClassroom, onAd
           onCreateClassroom={onCreateClassroom}
           onAddTopic={onAddTopic}
           onUploadMaterial={onUploadMaterial}
+          onRemoveMaterial={onRemoveMaterial}
         />
       )}
     </>

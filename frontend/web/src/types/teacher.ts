@@ -101,6 +101,7 @@ export interface MaterialFile {
   filename: string;
   mime: string;
   chars: number;
+  size?: number; // bytes
 }
 
 /** Fila de `syllabus_topics` (sin `material_text`, que solo lee el backend). */
