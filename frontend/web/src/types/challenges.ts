@@ -1,6 +1,6 @@
 // Tipos de la sección Retos.
 // Los tipos de §2.6, §2.7, §2.11 y §2.12 reflejan API_CONTRACT.md campo por campo.
-// Los tipos "Local*" (claves de respuesta del mock) y los de sudoku son solo del cliente.
+// Los de sudoku son solo del cliente.
 
 /* ---------- Contrato: juego rápido (§2.7) ---------- */
 
@@ -17,9 +17,20 @@ export interface QuickGameResponse {
   questions: QuickGameQuestion[];
 }
 
+export interface QuickGameAnswerRequest {
+  // POST /api/math/quick-game/{game_id}/answer
+  question_id: string;
+  choice_index: 0 | 1;
+  response_ms: number; // tiempo que tardó el alumno, medido en el cliente
+}
+
+export interface QuickGameAnswerResponse {
+  correct: boolean;
+}
+
 export interface SubmitQuickGameRequest {
+  // POST /api/math/quick-game/submit: el servidor puntúa con las respuestas que ya guardó
   game_id: string;
-  answers: { question_id: string; choice_index: 0 | 1; response_ms: number }[];
 }
 
 export interface SubmitQuickGameResponse {
@@ -29,24 +40,8 @@ export interface SubmitQuickGameResponse {
   rank: number; // posición actual en el aula
 }
 
-/** Pregunta con la clave de respuesta. Solo existe en el mock: en producción el servidor corrige. */
-export interface LocalQuickQuestion extends QuickGameQuestion {
-  correct_index: 0 | 1;
-}
-
-export interface LocalQuickGame extends Omit<QuickGameResponse, "questions"> {
-  questions: LocalQuickQuestion[];
-}
-
-export interface QuickGameSummary {
-  game_id: string;
-  points: number;
-  correct: number;
-  total: number;
-  best_combo: number;
-  duration_ms: number;
-  answers: SubmitQuickGameRequest["answers"];
-}
+/** Respuesta ya enviada, para las métricas de la partida. */
+export type QuickGameAnswer = QuickGameAnswerRequest;
 
 /* ---------- Contrato: ranking grupal (§2.11) ---------- */
 

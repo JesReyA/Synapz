@@ -18,7 +18,7 @@ Synapz/
 │   ├── app/
 │   └── tests/                # pytest (motor adaptativo)
 ├── supabase/
-│   ├── migrations/           # SQL versionado (0001 base, 0002 motor adaptativo). Se aplica a Foundathyon PostgreSQL
+│   ├── migrations/           # SQL versionado (0001 base, 0002 motor adaptativo, 0003 juego rápido). Se aplica a Foundathyon PostgreSQL
 │   └── local/                # auth_stub.sql: solo para pruebas en Postgres local
 ├── docs/                     # ADAPTIVE_ENGINE.md
 ├── ARCHITECTURE.md
@@ -118,7 +118,7 @@ Reglas:
 4. **Funciones SQL:** reciben el UUID del usuario desde el backend: `public.regenerate_invite_code(p_classroom_id uuid, p_teacher_id uuid)` y `public.join_classroom(p_code text, p_student_id uuid)`. El cliente nunca las llama.
 5. **Archivos:** el frontend no sube ni descarga nada directo de Supabase. El backend sube los binarios y genera URLs firmadas con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. Los buckets son privados y sin políticas para clientes.
 6. **Ranking en vivo:** el frontend consulta `GET /api/math/leaderboard` cada pocos segundos mientras la pantalla está abierta. No usa Realtime.
-7. Cambios de esquema como migraciones SQL versionadas en `supabase/migrations/`. Existen `0001_core_schema.sql` (perfiles, aulas, temas, datos del alumno, funciones SQL y buckets) y `0002_adaptive_engine.sql` (motor adaptativo). Se aplican a Foundathyon PostgreSQL. El bloque de buckets del final de `0001` solo existe en Supabase y se ejecuta allí (ver `supabase/README.md`). `supabase/local/auth_stub.sql` ayuda a probarlas en un Postgres local.
+7. Cambios de esquema como migraciones SQL versionadas en `supabase/migrations/`. Existen `0001_core_schema.sql` (perfiles, aulas, temas, datos del alumno, funciones SQL y buckets), `0002_adaptive_engine.sql` (motor adaptativo) y `0003_quick_game.sql` (juego rápido). Se aplican a Foundathyon PostgreSQL. El bloque de buckets del final de `0001` solo existe en Supabase y se ejecuta allí (ver `supabase/README.md`). `supabase/local/auth_stub.sql` ayuda a probarlas en un Postgres local.
 
 Variables de entorno (detalle en `API_CONTRACT.md` y en cada `.env.example`):
 

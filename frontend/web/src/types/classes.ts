@@ -52,6 +52,8 @@ export interface ClassroomSummary {
   id: string;
   name: string;
   subject: string;
+  /** Materia: define, por ejemplo, qué aula usa el duelo rápido de Matemáticas. */
+  subject_area: "math" | "reading" | "science";
   grade_group: string;
   teacher_name: string;
   accent: SubjectAccent;

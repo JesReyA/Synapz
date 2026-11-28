@@ -136,6 +136,7 @@ function toClassroomSummary(room: ClassroomResponse, topics: TopicResponse[]): C
     id: room.id,
     name: room.name,
     subject: room.subject,
+    subject_area: room.subject_area,
     grade_group: room.grade_group,
     teacher_name: room.teacher_name,
     accent: ACCENT[room.subject_area],

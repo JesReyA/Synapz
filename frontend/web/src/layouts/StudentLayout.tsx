@@ -79,7 +79,7 @@ export function StudentLayout({ name, dark, onToggleTheme, onSwitchRole, onSignO
           />
           {view === "inicio" && <StudentHome dark={dark} />}
           {view === "clases" && <MisClasesPage onExplainToFeyn={explainToFeyn} classesState={studentClasses} />}
-          {view === "retos" && <RetosPage />}
+          {view === "retos" && <RetosPage classes={studentClasses.classes} />}
           {view === "aprender" && <AprenderPage onExplainToFeyn={explainToFeyn} />}
           {view === "progreso" && <ProgresoPage dark={dark} onReinforce={() => setView("aprender")} />}
         </div>

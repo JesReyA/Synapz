@@ -160,6 +160,23 @@ Modelo de acceso:
 | `duration_ms`                | int         |                                                           |
 | `created_at`                 | timestamptz | Índice `(classroom_id, created_at desc)`. Único `(student_id, game_id)`: una partida no se registra dos veces |
 
+### `quick_games`
+
+Partida del juego rápido (migración `0003_quick_game.sql`). `GET /api/math/quick-game` la crea con las preguntas y la respuesta correcta de cada una; `.../answer` va añadiendo `answers`; `.../submit` fija `submitted_at` y escribe el puntaje en `math_game_scores` con `game_id = quick_games.id`.
+
+```ts
+export interface QuickGameRow {
+  id: string;
+  classroom_id: string;
+  student_id: string;
+  duration_seconds: number;
+  questions: { id: string; prompt: string; options: [string, string]; correct_index: 0 | 1; source: string }[];
+  answers: { question_id: string; choice_index: 0 | 1; response_ms: number; at: string }[];
+  created_at: string;
+  submitted_at: string | null;
+}
+```
+
 ### `feyn_sessions`
 
 | Columna                                  | Tipo        | Notas                                                 |
@@ -697,9 +714,11 @@ class MentalTestResult(BaseModel):
 
 Respuestas: `start` → `MentalTestStartResponse`, `answer` → `MentalTestAnswerResponse`, `finish` → `MentalTestResult`. La corrección se hace en el servidor. Las preguntas se generan por reglas (sin IA). Gemini solo redacta `tips` y `everyday_examples`.
 
-### 2.7 `GET /api/math/quick-game` (rol: `student`)
+### 2.7 Juego rápido (rol: `student` miembro del aula)
 
-Query: `classroom_id` (uuid), `count` (int, por defecto 20, máx. 50).
+Tres llamadas. El servidor guarda cada partida en `quick_games` con la respuesta correcta de cada pregunta y **nunca la envía al cliente**: la corrección y el puntaje son del servidor.
+
+**`GET /api/math/quick-game`**: query `classroom_id` (uuid) y `count` (int, por defecto 20, de 1 a 50).
 
 ```ts
 export interface QuickGameQuestion {
@@ -710,36 +729,46 @@ export interface QuickGameQuestion {
 }
 export interface QuickGameResponse {
   game_id: string;
-  duration_seconds: number; // reloj de la partida
+  duration_seconds: number; // reloj de la partida (45)
   questions: QuickGameQuestion[];
 }
+```
+
+- `basic_operation`: sumas, restas y multiplicaciones generadas por reglas (proceso PISA `MATH_EMPLOY`).
+- `class_topic`: una de cada cuatro preguntas. Gemini las redacta a partir de `material_text` de un tema del ciclo y el servidor solo conserva las que traen una cita literal del material (Regla de Oro). Se guardan en memoria por tema: la primera partida de un tema puede tardar unos segundos. Si el aula no tiene material o Gemini falla, la partida usa solo operaciones básicas.
+
+**`POST /api/math/quick-game/{game_id}/answer`**: confirma una respuesta. Cada pregunta se contesta una sola vez y solo dentro del tiempo de la partida (más 5 s de margen).
+
+```ts
+export interface QuickGameAnswerRequest {
+  question_id: string;
+  choice_index: 0 | 1;
+  response_ms: number; // tiempo que tardó el alumno, medido en el cliente
+}
+export interface QuickGameAnswerResponse {
+  correct: boolean;
+}
+```
+
+El tiempo que se guarda es `max(response_ms, 250, tiempo real desde la respuesta anterior − 1500 ms)`: un cliente falso no puede declarar menos tiempo del que pasó.
+
+**`POST /api/math/quick-game/submit`**: cierra la partida.
+
+```ts
 export interface SubmitQuickGameRequest {
-  // POST /api/math/quick-game/submit
-  game_id: string;
-  answers: { question_id: string; choice_index: 0 | 1; response_ms: number }[];
+  game_id: string; // los puntos salen de las respuestas que el servidor ya guardó
 }
 export interface SubmitQuickGameResponse {
   points: number;
   correct: number;
-  total: number;
+  total: number; // preguntas respondidas
   rank: number; // posición actual en el aula
 }
 ```
 
-```python
-class QuickGameQuestion(BaseModel):
-    id: str
-    prompt: str
-    options: tuple[str, str]
-    source: Literal["basic_operation", "class_topic"]
+Puntos por acierto: `(100 + round(50 · max(0, 1 − ms/5000))) · multiplicador`, con multiplicador `min(3, 1 + 0.5 · floor(combo/3))` y `combo` incluyendo el acierto actual. Un fallo reinicia el combo. Inserta en `math_game_scores` con `game_id` igual al de `quick_games`; cerrar dos veces devuelve el mismo puntaje sin duplicarlo.
 
-class QuickGameResponse(BaseModel):
-    game_id: UUID
-    duration_seconds: int
-    questions: list[QuickGameQuestion]
-```
-
-Los puntos se calculan en el servidor al recibir `submit`. El servidor inserta en `math_game_scores`. El ranking en vivo no sale de este endpoint: el cliente lo consulta con `GET /api/math/leaderboard` (§2.11), repitiendo la petición cada pocos segundos mientras la pantalla esté abierta.
+Errores: `FORBIDDEN` (no es miembro del aula), `NOT_FOUND` (partida inexistente o de otro alumno), `VALIDATION_ERROR` (422: pregunta ajena, repetida o partida terminada). El ranking no sale de estas llamadas: el cliente lo consulta con `GET /api/math/leaderboard` (§2.11).
 
 ### 2.8 `GET /api/reports/classroom/{id}` (rol: `teacher`, dueño del aula)
 
@@ -1046,6 +1075,7 @@ class LeaderboardResponse(BaseModel):
 - El nombre se abrevia (nombre y inicial del apellido) porque los alumnos son menores de edad.
 - Para el `teacher` dueño del aula, `is_me` es siempre `false`.
 - Cada respuesta trae el ranking completo y ordenado: el cliente reemplaza la lista y no calcula nada. Los puntos extra del docente (§2.16) aparecen en la siguiente consulta.
+- Incluye a todos los alumnos del aula (con 0 puntos si no han jugado). Orden: puntos descendente y, en empate, nombre. Un usuario que no es miembro ni dueño del aula recibe `FORBIDDEN`.
 
 ### 2.12 `GET /api/social/streak-friends` (rol: `student`)
 
@@ -1321,7 +1351,7 @@ class GrantBonusPointsResponse(BaseModel):
     total_points: int
 ```
 
-Inserta en `bonus_point_events` y suma a `classroom_members.bonus_points`. Todos los clientes del aula ven el cambio en su siguiente consulta de §2.11. Errores: `FORBIDDEN` si el aula no es del docente, `NOT_FOUND` si el alumno no es miembro y `VALIDATION_ERROR`.
+Inserta en `bonus_point_events` y suma a `classroom_members.bonus_points`. Todos los clientes del aula ven el cambio en su siguiente consulta de §2.11. Errores: `FORBIDDEN` si el aula no es del docente, `NOT_FOUND` si el alumno no es miembro y `VALIDATION_ERROR` (puntos fuera de 1 a 50, o motivo vacío o de más de 140 caracteres). El alta del evento y la suma de `bonus_points` ocurren en una sola transacción.
 
 ### 2.17 Motor adaptativo PISA (rol: `student`)
 
@@ -1448,8 +1478,8 @@ El anti-trampa se envía con la entrega del diagnóstico. Endpoint pendiente de 
 2. Límite de uso (rate limit) por usuario para los endpoints con Gemini y para `POST /api/classrooms/join` (hoy un alumno puede probar códigos sin límite).
 3. `GET /api/progress/me` (§2.10) debe tomar `reference_level` de `GET /api/adaptive/profile` cuando exista su router.
 4. Confirmar que `FOUNDATHYON_APP_ID` es el `aud` real de los access tokens y que `GET {BASE}/api/v1/jwks/{APP_ID}` responde 200. `core/security.py` verifica el access token RS256 con ese JWKS (`typ` = `at+jwt`, `iss`, `aud`, `exp`; `sub` es el UUID del usuario).
-5. Endpoints sin implementar en el backend, cuyas pantallas del frontend siguen con datos de ejemplo: §2.3 y §2.4 (lectura), §2.6 y §2.7 (matemáticas), §2.8 y §2.9 (reportes), §2.10 (progreso), §2.11 y §2.12 (ranking y rachas), §2.13 y §2.14 (Aprender y nivelación), §2.15 y §2.16 (resumen docente y puntos extra).
+5. Endpoints sin implementar en el backend, cuyas pantallas del frontend siguen con datos de ejemplo: §2.3 y §2.4 (lectura), §2.6 (cálculo mental), §2.8 y §2.9 (reportes), §2.10 (progreso), §2.12 (rachas y amigos), §2.13 y §2.14 (Aprender y nivelación), §2.15 (resumen docente).
 7. Separar en un archivo propio, aplicable al proyecto de Supabase, el bloque de buckets que hoy está al final de `0001_core_schema.sql` (usa `storage.buckets`, que no existe en la base de Foundathyon).
 8. Si el sondeo de §2.11 resulta insuficiente, evaluar SSE o WebSocket desde FastAPI.
 
-Resueltos: autenticación con Foundathyon (backend y frontend), `/api/me`, aulas, temas, `POST /api/materials/upload`, `POST /api/lessons/adapt`, `POST /api/feyn/chat` con material en el servidor y motor adaptativo (§2.17) conectado al frontend. Todas las tablas de §1 tienen migración en `supabase/migrations/` (`0001_core_schema.sql` y `0002_adaptive_engine.sql`), incluida `strategies`.
+Resueltos: juego rápido (§2.7), ranking (§2.11) y puntos extra (§2.16), autenticación con Foundathyon (backend y frontend), `/api/me`, aulas, temas, `POST /api/materials/upload`, `POST /api/lessons/adapt`, `POST /api/feyn/chat` con material en el servidor y motor adaptativo (§2.17) conectado al frontend. Todas las tablas de §1 tienen migración en `supabase/migrations/` (`0001_core_schema.sql` y `0002_adaptive_engine.sql`), incluida `strategies`.

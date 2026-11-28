@@ -3,7 +3,7 @@ import { LiveLeaderboardTeacherCard } from "../../components/teacher/LiveLeaderb
 import { TeacherKpiTile } from "../../components/teacher/TeacherKpiTile.tsx";
 import { useLeaderboard } from "../../hooks/useLeaderboard.ts";
 import { STATUS_META, formatLongDate } from "../../lib/teacherLabels.ts";
-import { grantBonusPoints } from "../../services/mockChallenges.ts";
+import { grantBonusPoints } from "../../services/gamesApi.ts";
 import type { TeacherClassroomSummary, TeacherTopic } from "../../types/teacher.ts";
 
 interface TeacherHomePageProps {
@@ -23,7 +23,7 @@ const LINK_BUTTON =
 
 export function TeacherHomePage({ classrooms, topics, selectedId, onSelect, onOpenClasses, onOpenReports }: TeacherHomePageProps) {
   const selected = classrooms.find((c) => c.id === selectedId) ?? null;
-  const leaderboard = useLeaderboard(selected?.id ?? "");
+  const leaderboard = useLeaderboard(selected?.subject_area === "math" ? selected.id : null);
 
   const students = classrooms.reduce((s, c) => s + c.student_count, 0);
   const atRisk = classrooms.reduce((s, c) => s + c.at_risk_count, 0);

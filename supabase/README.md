@@ -17,15 +17,17 @@ La carpeta conserva el nombre `supabase/` por historia. Supabase ya no autentica
 |---|---|
 | `migrations/0001_core_schema.sql` | Perfiles, aulas, temas, datos del alumno, funciones SQL y, al final, el alta de los buckets de Storage |
 | `migrations/0002_adaptive_engine.sql` | Motor adaptativo PISA (`student_abilities`, `student_socioemotional`, `game_attempts`) |
+| `migrations/0003_quick_game.sql` | Estado de cada partida del juego rápido (`quick_games`) |
 | `local/auth_stub.sql` | Solo para pruebas en un Postgres local sin Supabase (ver más abajo) |
 
 ## Cómo aplicarlas
 
-- **Foundathyon PostgreSQL:** ejecutar `0001` y después `0002`, en ese orden, con la `DATABASE_URL` del proyecto:
+- **Foundathyon PostgreSQL:** ejecutar `0001`, `0002` y `0003`, en ese orden, con la `DATABASE_URL` del proyecto:
 
   ```bash
   psql "$DATABASE_URL" -f supabase/migrations/0001_core_schema.sql
   psql "$DATABASE_URL" -f supabase/migrations/0002_adaptive_engine.sql
+  psql "$DATABASE_URL" -f supabase/migrations/0003_quick_game.sql
   ```
 
   El bloque final de `0001` (secciones de buckets) inserta en `storage.buckets`, un esquema que solo existe en Supabase. En la base de Foundathyon no aplica: hay que dejarlo fuera al ejecutar `0001` y correrlo aparte en el SQL Editor del proyecto de **Supabase**. Está pendiente separarlo en su propio archivo (`API_CONTRACT.md` §4).

@@ -6,14 +6,27 @@ import type { AnswerFeedback } from "../../hooks/useQuickGame.ts";
 import { ChallengeCard, PRIMARY_BUTTON } from "./ChallengeCard.tsx";
 
 interface QuickBattleGameProps {
-  classroomId: string;
+  /** Aula del ranking. `null` si el alumno aún no pertenece a ninguna. */
+  classroomId: string | null;
 }
 
 const OPTION_BASE =
   "relative flex min-h-28 items-center justify-center rounded-2xl px-4 py-6 text-3xl font-bold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-default dark:focus-visible:ring-offset-[#131A29]";
 
+/** Con dos opciones, la correcta se deduce de lo que el servidor confirmó sobre la elegida. */
+function isCorrectOption(index: 0 | 1, feedback: AnswerFeedback | null): boolean {
+  if (!feedback || feedback.correct === null) return false;
+  return feedback.correct ? feedback.chosen === index : feedback.chosen !== index;
+}
+
 function optionStyle(index: 0 | 1, feedback: AnswerFeedback | null, isCorrect: boolean): string {
   if (feedback) {
+    // El servidor aún no confirma: se marca la elegida en neutro.
+    if (feedback.correct === null) {
+      return feedback.chosen === index
+        ? "bg-slate-300 text-slate-700 dark:bg-[#2A3347] dark:text-slate-200"
+        : "bg-slate-200 text-slate-400 dark:bg-[#1B2438] dark:text-slate-500";
+    }
     if (isCorrect) return "bg-emerald-500 text-white scale-[1.02] dark:bg-emerald-400 dark:text-slate-900";
     if (feedback.chosen === index) return "bg-rose-500 text-white dark:bg-rose-400 dark:text-slate-900";
     return "bg-slate-200 text-slate-400 dark:bg-[#1B2438] dark:text-slate-500";
@@ -40,7 +53,7 @@ function ComboChip({ combo }: { combo: number }) {
 }
 
 export function QuickBattleGame({ classroomId }: QuickBattleGameProps) {
-  const { phase, game, question, index, remainingMs, stats, feedback, result, start, answer } =
+  const { phase, game, question, index, remainingMs, stats, feedback, result, error, start, answer } =
     useQuickGame(classroomId);
   const { hideTimers } = useGameSession();
 
@@ -78,6 +91,11 @@ export function QuickBattleGame({ classroomId }: QuickBattleGameProps) {
             <Zap className="size-4" strokeWidth={2} />
             {phase === "loading" ? "Preparando…" : "Jugar ahora"}
           </button>
+          {error && (
+            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+              {error}
+            </p>
+          )}
         </div>
       )}
 
@@ -121,7 +139,7 @@ export function QuickBattleGame({ classroomId }: QuickBattleGameProps) {
                 type="button"
                 disabled={feedback !== null}
                 onClick={() => answer(i)}
-                className={`${OPTION_BASE} ${optionStyle(i, feedback, question.correct_index === i)}`}
+                className={`${OPTION_BASE} ${optionStyle(i, feedback, isCorrectOption(i, feedback))}`}
               >
                 {question.options[i]}
               </button>
@@ -129,10 +147,10 @@ export function QuickBattleGame({ classroomId }: QuickBattleGameProps) {
           </div>
 
           <p className="h-5 text-center text-sm font-semibold" aria-live="assertive">
-            {feedback?.correct && (
+            {feedback?.correct === true && (
               <span className="text-emerald-600 dark:text-emerald-400">¡Correcto! +{feedback.gained}</span>
             )}
-            {feedback && !feedback.correct && <span className="text-rose-600 dark:text-rose-400">Casi. Sigue.</span>}
+            {feedback?.correct === false && <span className="text-rose-600 dark:text-rose-400">Casi. Sigue.</span>}
           </p>
         </div>
       )}
@@ -140,15 +158,20 @@ export function QuickBattleGame({ classroomId }: QuickBattleGameProps) {
       {phase === "finished" && (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Puntos" value={String(stats.points)} />
-            <Stat label="Aciertos" value={`${stats.correct}/${stats.answers.length}`} />
+            <Stat label="Puntos" value={String(result?.points ?? stats.points)} />
+            <Stat label="Aciertos" value={`${result?.correct ?? stats.correct}/${result?.total ?? stats.answers.length}`} />
             <Stat label="Mejor combo" value={String(stats.bestCombo)} />
             <Stat label="Tu posición" value={result ? `#${result.rank}` : "…"} highlight />
           </div>
           <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <Trophy className="size-4 text-amber-500" strokeWidth={1.75} />
-            {result ? "Ranking grupal actualizado." : "Guardando tu puntaje…"}
+            {result ? "Ranking grupal actualizado." : error ? "No se pudo guardar tu puntaje." : "Guardando tu puntaje…"}
           </p>
+          {error && (
+            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+              {error}
+            </p>
+          )}
           <button type="button" onClick={() => void start()} className={`${PRIMARY_BUTTON} self-start`}>
             <RotateCcw className="size-4" strokeWidth={2} />
             Jugar otra vez
