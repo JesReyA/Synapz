@@ -10,6 +10,15 @@ export interface MineCell {
 
 export type MineStatus = "ready" | "playing" | "won" | "lost";
 
+/** Acción del jugador que analizan las señales: revelar o poner/quitar bandera. */
+export type MineActionKind = "reveal" | "flag";
+
+/** Casillas que se deducen con certeza lógica de los números ya revelados. */
+export interface MineDeduction {
+  safe: ReadonlySet<number>;
+  mines: ReadonlySet<number>;
+}
+
 export interface MineState {
   rows: number;
   cols: number;

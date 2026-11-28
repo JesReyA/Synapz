@@ -18,6 +18,9 @@ export interface ActivePiece {
   col: number;
 }
 
+/** Forma en que se fijó una pieza: caída rápida, caída suave o gravedad. */
+export type TetrisVia = "hard_drop" | "soft_drop" | "gravity";
+
 export type TetrisStatus = "playing" | "paused" | "over";
 
 export interface TetrisState {

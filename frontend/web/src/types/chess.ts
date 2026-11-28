@@ -53,3 +53,17 @@ export type ChessStatus =
   | { kind: "checkmate"; winner: Color }
   | { kind: "stalemate" }
   | { kind: "draw-material" };
+
+/** Motivo de un intento ilegal (señales de jugada). */
+export type IllegalReason = "still_in_check" | "king_exposed" | "not_a_legal_move";
+
+/** Intento de mover una pieza a una casilla que no es destino legal. */
+export interface ChessAttempt {
+  from: Square;
+  to: Square;
+}
+
+/** Memoria de señales del ajedrez: claves de los errores recientes (las más nuevas al final). */
+export interface ChessSignalMemory {
+  recentErrors: readonly string[];
+}

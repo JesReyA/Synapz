@@ -24,3 +24,25 @@ export interface MemoryState {
   totalPairs: number;
   status: MemoryStatus;
 }
+
+/** Memoria inmutable de las señales del Memorama: qué cartas se vieron y el primer volteo en curso. */
+export interface MemoryRecall {
+  /** Índices (sin repetir) de las cartas ya volteadas en turnos anteriores o en el primer volteo del turno actual. */
+  seen: readonly number[];
+  /** Primer volteo del turno en curso. Es nulo entre turnos. */
+  pendingFirst: { index: number; seenBefore: boolean } | null;
+}
+
+/** Descripción de un turno completo (dos volteos) del Memorama. */
+export interface MemoryTurn {
+  firstIndex: number;
+  secondIndex: number;
+  symbol: number;
+  matched: boolean;
+  /** La primera carta ya se había visto en un turno anterior. */
+  firstSeenBefore: boolean;
+  /** La segunda carta ya se había visto en un turno anterior. */
+  secondSeenBefore: boolean;
+  /** La gemela de la primera carta ya se había visto antes del segundo volteo. */
+  knownPair: boolean;
+}

@@ -1,9 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { createMineState, reveal, toggleFlag } from "../lib/games/minesweeper.ts";
-import type { MineDifficulty, MineState } from "../types/minesweeper.ts";
-import { useGameSession } from "./useGameSession.ts";
+import { analyzeMineAction } from "../lib/games/minesweeperSignals.ts";
+import type { MineActionKind, MineDifficulty, MineState } from "../types/minesweeper.ts";
+import type { MoveSignal } from "../types/moveSignals.ts";
 import { useGameTimer } from "./useGameTimer.ts";
-import { useReportOutcome } from "./useReportOutcome.ts";
+import { useMoveSignals } from "./useMoveSignals.ts";
 
 export interface UseMinesweeper {
   difficulty: MineDifficulty;
@@ -20,14 +21,24 @@ export interface UseMinesweeper {
   toggleFlagMode: () => void;
   changeDifficulty: (difficulty: MineDifficulty) => void;
   reset: () => void;
+  /**
+   * Todas las señales registradas, también las de sesiones anteriores: "Nueva partida" y el cambio
+   * de dificultad inician una sesión nueva pero no borran el registro. Filtrar por `sessionId` para
+   * la partida actual, cuya secuencia es consecutiva desde 1.
+   */
+  signals: readonly MoveSignal[];
 }
 
 /** Estado y acciones del Buscaminas. El cronómetro corre solo mientras `status === "playing"`. */
 export function useMinesweeper(): UseMinesweeper {
-  const { recommendedLevel } = useGameSession();
-  const initialLevel: MineDifficulty = recommendedLevel ?? "facil";
-  const [difficulty, setDifficulty] = useState<MineDifficulty>(initialLevel);
-  const [state, setState] = useState<MineState>(() => createMineState(initialLevel));
+  const signalsApi = useMoveSignals("buscaminas");
+  const { emit, startSession } = signalsApi;
+
+  // El estado inicial se guarda una sola vez (StrictMode puede invocar dos veces el inicializador)
+  // para que la referencia de abajo parta del mismo valor.
+  const [initial] = useState<MineState>(() => createMineState("facil"));
+  const [difficulty, setDifficulty] = useState<MineDifficulty>("facil");
+  const [state, setState] = useState<MineState>(initial);
   const [flagMode, setFlagMode] = useState(false);
   const timer = useGameTimer(state.status === "playing");
   const resetTimer = timer.reset;
@@ -38,34 +49,55 @@ export function useMinesweeper(): UseMinesweeper {
     metrics: { flags_placed: state.flags, elapsed_s: timer.elapsed },
   }));
 
-  const open = useCallback(
-    (index: number) => {
-      // Las funciones del motor devuelven la misma referencia si no cambian nada,
-      // así que React no vuelve a renderizar en jugadas inválidas.
-      setState((current) => (flagMode ? toggleFlag(current, index) : reveal(current, index)));
+  // Último estado calculado. Solo se lee y escribe dentro de callbacks, nunca durante el render.
+  const latest = useRef<MineState | null>(null);
+
+  const commit = useCallback((next: MineState) => {
+    latest.current = next;
+    setState(next);
+  }, []);
+
+  // El estado siguiente, el análisis y la emisión van aquí y no dentro de un actualizador de
+  // `setState`: React puede ejecutar un actualizador dos veces en StrictMode y las señales se
+  // duplicarían. Así el actualizador sigue siendo puro.
+  // Las funciones del motor devuelven la misma referencia si no cambian nada: sin análisis,
+  // sin señales y sin renderizado en jugadas inválidas.
+  const play = useCallback(
+    (index: number, kind: MineActionKind) => {
+      const prev = latest.current ?? initial;
+      const next = kind === "flag" ? toggleFlag(prev, index) : reveal(prev, index);
+      if (next === prev) return;
+      // Se ignora cualquier rechazo (`ok: false`): la partida sigue igual.
+      for (const input of analyzeMineAction(prev, next, index, kind)) emit(input);
+      commit(next);
     },
-    [flagMode],
+    [initial, emit, commit],
   );
 
-  const flag = useCallback((index: number) => {
-    setState((current) => toggleFlag(current, index));
-  }, []);
+  const open = useCallback(
+    (index: number) => play(index, flagMode ? "flag" : "reveal"),
+    [play, flagMode],
+  );
+
+  const flag = useCallback((index: number) => play(index, "flag"), [play]);
 
   const toggleFlagMode = useCallback(() => setFlagMode((value) => !value), []);
 
   const changeDifficulty = useCallback(
     (next: MineDifficulty) => {
       setDifficulty(next);
-      setState(createMineState(next));
+      commit(createMineState(next));
       resetTimer();
+      startSession();
     },
-    [resetTimer],
+    [commit, resetTimer, startSession],
   );
 
   const reset = useCallback(() => {
-    setState(createMineState(difficulty));
+    commit(createMineState(difficulty));
     resetTimer();
-  }, [difficulty, resetTimer]);
+    startSession();
+  }, [difficulty, commit, resetTimer, startSession]);
 
   return {
     difficulty,
@@ -79,5 +111,6 @@ export function useMinesweeper(): UseMinesweeper {
     toggleFlagMode,
     changeDifficulty,
     reset,
+    signals: signalsApi.signals,
   };
 }

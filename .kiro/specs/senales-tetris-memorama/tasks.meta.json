@@ -1,0 +1,128 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Analizadores del Tetris": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845499365
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845502240
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845720607
+      }
+    ],
+    "1.2 Analizadores del Memorama": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845499380
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845503003
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845721331
+      }
+    ],
+    "2.1 Conectar `useTetris`": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845499394
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845724222
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795846222203
+      }
+    ],
+    "2.2 Conectar `useMemoryGame`": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845499407
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845724898
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795846222943
+      }
+    ],
+    "3.1 Documentar en ARCHITECTURE.md": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845499426
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795846225743
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795846299620
+      }
+    ],
+    "3.2 Verificación final": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845499440
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795846302222
+      },
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795847620394
+      }
+    ],
+    "1. Analizadores puros": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795845721345
+      }
+    ],
+    "2. Conexión con los hooks": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795846222963
+      }
+    ],
+    "3. Documentación y verificación final": [
+      {
+        "executionId": "469f3b94-4171-4596-aa65-f617eea4b7d0",
+        "chatSessionId": "sess_28771fd7-6b5b-4553-aed9-7cac8d04574c",
+        "timestamp": 1795847620413
+      }
+    ]
+  }
+}

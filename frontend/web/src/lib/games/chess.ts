@@ -83,8 +83,11 @@ function findKing(board: Board, color: Color): Square {
   return -1;
 }
 
-/** ¿Está la casilla atacada por alguna pieza del color `by`? */
-function isAttacked(board: Board, sq: Square, by: Color): boolean {
+/**
+ * ¿Está la casilla atacada por alguna pieza del color `by`?
+ * No mira qué hay en `sq`, así que también sirve para saber si una pieza propia está defendida.
+ */
+export function isAttacked(board: Board, sq: Square, by: Color): boolean {
   const r = row(sq);
   const c = col(sq);
 
@@ -214,6 +217,14 @@ function pseudoMoves(state: ChessState, from: Square): Move[] {
     }
   }
   return out;
+}
+
+/**
+ * Movimientos pseudo-legales de la pieza en `from`: los de su regla de movimiento, sin comprobar
+ * si dejan al rey propio en jaque. Pensado para la pieza del jugador en turno.
+ */
+export function pseudoLegalMovesFrom(state: ChessState, from: Square): Move[] {
+  return pseudoMoves(state, from);
 }
 
 function addCastling(state: ChessState, from: Square, color: Color, out: Move[]): void {
