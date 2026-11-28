@@ -24,6 +24,7 @@ import type {
 } from "../types/teacher.ts";
 import type { SubjectArea } from "../types/progress.ts";
 import { ApiRequestError, apiFetch } from "./api.ts";
+import { fetchTeacherOverview } from "./reportsApi.ts";
 
 /* ---------- Respuestas del backend (backend/app/schemas/classrooms.py) ---------- */
 
@@ -207,20 +208,18 @@ function toTeacherTopic(topic: TopicResponse): TeacherTopic {
   };
 }
 
-/** Aulas del docente y su temario. */
+/** Aulas del docente (con promedio, alumnos en riesgo y temas por repasar) y su temario. */
 export async function fetchTeacherWorkspace(): Promise<{
   overview: TeacherOverviewResponse;
   topics: Record<string, TeacherTopic[]>;
 }> {
-  const [me, rooms] = await Promise.all([fetchMe(), apiFetch<ClassroomResponse[]>("/api/classrooms")]);
-  const topicLists = await Promise.all(rooms.map((room) => fetchTopics(room.id)));
+  const overview = await fetchTeacherOverview();
+  const topicLists = await Promise.all(overview.classrooms.map((room) => fetchTopics(room.id)));
   return {
-    overview: {
-      teacher_id: me.id,
-      generated_at: new Date().toISOString(),
-      classrooms: rooms.map((room, i) => toTeacherClassroom(room, topicLists[i] ?? [])),
-    },
-    topics: Object.fromEntries(rooms.map((room, i) => [room.id, (topicLists[i] ?? []).map(toTeacherTopic)])),
+    overview,
+    topics: Object.fromEntries(
+      overview.classrooms.map((room, i) => [room.id, (topicLists[i] ?? []).map(toTeacherTopic)]),
+    ),
   };
 }
 

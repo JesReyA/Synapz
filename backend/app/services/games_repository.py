@@ -10,6 +10,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from app.services import learning_events
 from app.services.quick_game_service import TopicSource
 
 # Tope del texto de material que se manda a Gemini para redactar preguntas.
@@ -42,7 +43,15 @@ class GamesRepository(Protocol):
     ) -> tuple[UUID, datetime]: ...
     def get_game(self, game_id: UUID) -> GameRow | None: ...
     def append_answer(self, game_id: UUID, expected_len: int, answer: dict[str, Any]) -> bool: ...
-    def finalize_game(self, game: GameRow, points: int, correct: int, total: int, duration_ms: int) -> bool: ...
+    def finalize_game(
+        self,
+        game: GameRow,
+        points: int,
+        correct: int,
+        total: int,
+        duration_ms: int,
+        topic_scores: list[tuple[UUID, float]],
+    ) -> bool: ...
     def saved_score(self, game_id: UUID, student_id: UUID) -> SavedScore | None: ...
     def leaderboard(self, classroom_id: UUID) -> list[dict[str, Any]]: ...
     def grant_bonus(
@@ -108,8 +117,16 @@ class PostgresGamesRepository:
             ).fetchone()
         return row is not None
 
-    def finalize_game(self, game: GameRow, points: int, correct: int, total: int, duration_ms: int) -> bool:
-        """Cierra la partida y guarda el puntaje en una transacción. `False` si ya estaba cerrada."""
+    def finalize_game(
+        self,
+        game: GameRow,
+        points: int,
+        correct: int,
+        total: int,
+        duration_ms: int,
+        topic_scores: list[tuple[UUID, float]],
+    ) -> bool:
+        """Cierra la partida y guarda puntaje, puntajes por tema y día activo en una transacción. `False` si ya estaba cerrada."""
         with self._pool.connection() as conn:
             closed = conn.execute(
                 "UPDATE public.quick_games SET submitted_at = now() WHERE id = %s AND submitted_at IS NULL RETURNING id",
@@ -122,6 +139,9 @@ class PostgresGamesRepository:
                 "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (student_id, game_id) DO NOTHING",
                 (game.classroom_id, game.student_id, game.id, points, correct, total, duration_ms),
             )
+            for topic_id, score in topic_scores:
+                learning_events.record_topic_score(conn, game.student_id, topic_id, score, "quiz")
+            learning_events.record_activity(conn, game.student_id)
         return True
 
     def saved_score(self, game_id: UUID, student_id: UUID) -> SavedScore | None:

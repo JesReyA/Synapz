@@ -6,6 +6,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from app.services import learning_events
 from app.services.socioemotional import SocioProfile
 
 
@@ -151,6 +152,7 @@ class PostgresAdaptiveRepository:
                     Jsonb(record.events),
                 ),
             ).fetchone()
+            learning_events.record_activity(conn, record.student_id)
         if row is None:
             raise RuntimeError("No se pudo guardar el intento.")
         return UUID(str(row["id"]))

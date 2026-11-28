@@ -120,12 +120,13 @@ class FakeGames:
         game.answers.append(answer)
         return True
 
-    def finalize_game(self, game, points, correct, total, duration_ms):
+    def finalize_game(self, game, points, correct, total, duration_ms, topic_scores):
         current = self.games[game.id]
         if current.submitted_at is not None:
             return False
         self.games[game.id] = _closed(current)
         self.scores[(game.student_id, game.id)] = (game.classroom_id, points, correct, total)
+        self.topic_scores = getattr(self, "topic_scores", []) + list(topic_scores)
         return True
 
     def saved_score(self, game_id, student_id):

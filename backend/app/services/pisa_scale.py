@@ -56,3 +56,35 @@ def reference_level_for(theta: float) -> ReferenceLevel:
         label=level.label,
         description=level.description,
     )
+
+
+# --- Referencia para reportes (API_CONTRACT.md §2.8 y §2.10) --------------------------------------
+# Convierte un promedio de 0 a 100 en un nivel de referencia. Es una referencia inspirada en PISA, no una
+# evaluación oficial: usa los nombres y descripciones de `_LEVELS`, que sigue siendo la única tabla de niveles.
+# (promedio mínimo, nivel), del más alto al más bajo.
+_AVERAGE_BANDS: tuple[tuple[float, int], ...] = ((90, 6), (80, 5), (60, 4), (45, 3), (30, 2), (0, 1))
+DEFAULT_TARGET_LEVEL = 4
+
+
+def level_for_average(average: float) -> int:
+    for minimum, level in _AVERAGE_BANDS:
+        if average >= minimum:
+            return level
+    return 1
+
+
+def min_average_for_level(level: int) -> float:
+    """Promedio mínimo con el que se alcanza `level` (60 para el nivel 4)."""
+    return next(float(minimum) for minimum, lvl in _AVERAGE_BANDS if lvl == level)
+
+
+def reference_level_for_average(average: float) -> ReferenceLevel:
+    level = level_for_average(average)
+    named = next(item for item in _LEVELS if item.level == level)
+    return ReferenceLevel(
+        framework="PISA",
+        level=level,
+        max_level=MAX_LEVEL,
+        label=named.label,
+        description=named.description,
+    )

@@ -72,17 +72,31 @@ export function ClassAnalyticsCharts({ report, dark }: ClassAnalyticsChartsProps
     [report.topics],
   );
 
-  const lineRows = useMemo(
-    () =>
-      (hardest?.trend ?? []).map((p, i) => ({
-        date: p.date,
-        hardest: p.avg_score,
-        easiest: easiest?.trend[i]?.avg_score ?? null,
-      })),
-    [hardest, easiest],
-  );
-
   const inflections = [...report.inflection_points].sort((a, b) => a.applied_at.localeCompare(b.applied_at));
+
+  // Los dos temas tienen puntajes en fechas distintas: se unen por fecha y cada serie arrastra su último valor.
+  const lineRows = useMemo(() => {
+    const dates = [
+      ...new Set([
+        ...(hardest?.trend ?? []).map((p) => p.date),
+        ...(easiest?.trend ?? []).map((p) => p.date),
+        ...report.inflection_points.map((p) => toDay(p.applied_at)),
+      ]),
+    ].sort();
+    const valueAt = (trend: { date: string; avg_score: number }[] | undefined, date: string): number | null => {
+      let found: number | null = null;
+      for (const point of trend ?? []) {
+        if (point.date > date) break;
+        found = point.avg_score;
+      }
+      return found;
+    };
+    return dates.map((date) => ({
+      date,
+      hardest: valueAt(hardest?.trend, date),
+      easiest: valueAt(easiest?.trend, date),
+    }));
+  }, [hardest, easiest, report.inflection_points]);
 
   return (
     <div className="flex flex-col gap-4">

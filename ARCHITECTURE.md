@@ -152,7 +152,7 @@ Implementación obligatoria:
 2. **TypeScript estricto:** `strict` no está activo en `tsconfig.app.json`.
 3. **`backend/requirements.txt`** contiene dependencias ajenas al proyecto.
 4. **App ID de Foundathyon:** `core/security.py` verifica los access tokens RS256 con el JWKS de la app (`FOUNDATHYON_AUTH_URL`, `FOUNDATHYON_APP_ID`, `FOUNDATHYON_ISSUER`). Falta confirmar que `FOUNDATHYON_APP_ID` es el `aud` real de los tokens: `GET /api/v1/jwks/{APP_ID}` devolvió 404 con el valor de prueba.
-5. **Pantallas con datos de ejemplo:** Aprender, Progreso, Retos (ranking, juego rápido, rachas) e Inicio del alumno, y los reportes y el resumen del docente, siguen con mocks hasta implementar los endpoints de `API_CONTRACT.md` §2.3 a §2.16.
+5. **Pantallas con datos de ejemplo:** Aprender, Progreso, rachas de Retos e Inicio del alumno siguen con mocks hasta implementar los endpoints de `API_CONTRACT.md` §2.3, §2.4, §2.6, §2.10, §2.12, §2.13 y §2.14.
 
 Resueltos: ruta del frontend fijada en `frontend/web/`, carpetas `pages/`, `services/`, `hooks/` y `types/` creadas, `.env` fuera de git.
 

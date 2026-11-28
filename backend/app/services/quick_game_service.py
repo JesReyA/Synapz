@@ -74,6 +74,18 @@ def tally(questions: list[dict[str, Any]], answers: list[dict[str, Any]]) -> tup
     return points, correct, len(answers)
 
 
+def topic_scores(questions: list[dict[str, Any]], answers: list[dict[str, Any]]) -> list[tuple[str, float]]:
+    """Porcentaje de aciertos por tema, solo con las preguntas de tema que el alumno respondió."""
+    topic_by_question = {q["id"]: q["topic_id"] for q in questions if q.get("topic_id")}
+    correct_by_question = {q["id"]: q["correct_index"] for q in questions}
+    seen: dict[str, list[bool]] = {}
+    for answer in answers:
+        topic_id = topic_by_question.get(answer["question_id"])
+        if topic_id is not None:
+            seen.setdefault(topic_id, []).append(correct_by_question[answer["question_id"]] == answer["choice_index"])
+    return [(topic, 100.0 * sum(hits) / len(hits)) for topic, hits in seen.items()]
+
+
 def abbreviate_name(full_name: str) -> str:
     """Nombre y inicial del primer apellido ("Valeria M."): los alumnos son menores de edad."""
     parts = full_name.split()
@@ -87,16 +99,21 @@ def abbreviate_name(full_name: str) -> str:
 # --- Preguntas -----------------------------------------------------------------------------------
 
 
-def _place(rng: random.Random, prompt: str, correct: str, wrong: str, source: str) -> dict[str, Any]:
+def _place(
+    rng: random.Random, prompt: str, correct: str, wrong: str, source: str, topic_id: str | None = None
+) -> dict[str, Any]:
     correct_index = rng.randint(0, 1)
     options = [correct, wrong] if correct_index == 0 else [wrong, correct]
-    return {
+    question: dict[str, Any] = {
         "id": uuid.UUID(int=rng.getrandbits(128), version=4).hex[:12],
         "prompt": prompt,
         "options": options,
         "correct_index": correct_index,
         "source": source,
     }
+    if topic_id is not None:
+        question["topic_id"] = topic_id  # tema del que sale la pregunta: alimenta el puntaje del tema en los reportes
+    return question
 
 
 def basic_question(rng: random.Random) -> dict[str, Any]:
@@ -172,7 +189,9 @@ def build_questions(
         except Exception:  # Gemini caído o respuesta inválida: la partida sigue con operaciones básicas
             pool = []
         rng.shuffle(pool)
-        topic_part = [_place(rng, q.prompt, q.correct, q.wrong, "class_topic") for q in pool[:wanted]]
+        topic_part = [
+            _place(rng, q.prompt, q.correct, q.wrong, "class_topic", source.topic_id) for q in pool[:wanted]
+        ]
     basics = [basic_question(rng) for _ in range(count - len(topic_part))]
     questions = basics + topic_part
     rng.shuffle(questions)

@@ -127,6 +127,25 @@ class FakeClassrooms:
         return {"title": row["title"], "material_text": row.get("material_text", "")}
 
 
+class FakeEvents:
+    """Eventos de aprendizaje en memoria con la misma interfaz que `PostgresEventsRepository`."""
+
+    def __init__(self) -> None:
+        self.activity: list = []
+        self.feyn: list = []
+        self.fail = False
+
+    def record_activity(self, student_id):
+        if self.fail:
+            raise RuntimeError("base caída")
+        self.activity.append(student_id)
+
+    def record_feyn_result(self, student_id, classroom_id, topic_id, score, missing_concepts):
+        if self.fail:
+            raise RuntimeError("base caída")
+        self.feyn.append((student_id, classroom_id, topic_id, score, list(missing_concepts)))
+
+
 class FakeStorage:
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
@@ -151,7 +170,12 @@ def storage():
 
 
 @pytest.fixture
-def client(fake, profiles, app_key, storage, monkeypatch):
+def events():
+    return FakeEvents()
+
+
+@pytest.fixture
+def client(fake, profiles, app_key, storage, events, monkeypatch):
     monkeypatch.setattr(security, "_signing_key", lambda token: app_key.public_key())
     app = FastAPI()
     app.include_router(classrooms.me_router)
@@ -161,6 +185,7 @@ def client(fake, profiles, app_key, storage, monkeypatch):
     app.include_router(lessons.router)
     app.dependency_overrides[classrooms.get_classroom_repository] = lambda: fake
     app.dependency_overrides[materials.get_material_storage] = lambda: storage
+    app.dependency_overrides[classrooms.get_events_repository] = lambda: events
     app.dependency_overrides[security.get_profile_store] = lambda: profiles
     return TestClient(app)
 
@@ -281,7 +306,7 @@ def test_upload_rejects_wrong_type_non_owner_and_unknown_topic(client, user):
     assert client.post("/api/materials/upload", data={"topic_id": topic}, files=good, headers=user()).status_code == 403
 
 
-def test_feyn_reads_material_from_server_and_requires_it(client, user, monkeypatch):
+def test_feyn_reads_material_from_server_and_requires_it(client, user, events, monkeypatch):
     owner, student = user("teacher"), user()
     room, topic = _topic(client, owner)
     client.post("/api/classrooms/join", json={"code": "ABC234"}, headers=student)
@@ -302,6 +327,8 @@ def test_feyn_reads_material_from_server_and_requires_it(client, user, monkeypat
     ok = client.post("/api/feyn/chat", json=body, headers=student)
     assert ok.status_code == 200 and ok.json()["mastery_score"] == "40"
     assert seen["topic"] == "Fracciones" and "denominador" in seen["material"]
+    # El resultado queda registrado para los reportes: puntaje del tema, dificultades y día activo.
+    assert len(events.feyn) == 1 and events.feyn[0][3] == 40.0 and events.feyn[0][4] == ["denominador"]
 
 
 def test_feyn_requires_membership_and_student_role(client, user):
@@ -376,3 +403,33 @@ def test_lessons_endpoint_uses_server_side_material_and_profile(client, user, mo
     assert data["grounding"][0]["quote"] == "El denominador indica las partes iguales"
     assert seen == {"title": "Fracciones", "interests": ["Minecraft"]}
     assert client.post("/api/lessons/adapt", json=body, headers=owner).status_code == 403
+
+
+def test_feyn_still_answers_when_recording_fails(client, user, events, monkeypatch):
+    owner, student = user("teacher"), user()
+    room, topic = _topic(client, owner)
+    client.post("/api/classrooms/join", json={"code": "ABC234"}, headers=student)
+    files = {"file": ("f.pptx", _deck("El denominador indica las partes iguales"), PPTX)}
+    client.post("/api/materials/upload", data={"topic_id": topic}, files=files, headers=owner)
+    monkeypatch.setattr(
+        feyn, "evaluate_feyn_explanation",
+        lambda topic, material, explanation: FeynChatResponse(reply="Sigue", mastery_score="90", missing_concepts=[]),
+    )
+    events.fail = True
+    body = {"classroom_id": room, "topic_id": topic, "student_explanation": "Es la parte de abajo"}
+    assert client.post("/api/feyn/chat", json=body, headers=student).status_code == 200
+
+
+def test_studying_a_lesson_counts_as_activity(client, user, events, monkeypatch):
+    owner, student = user("teacher"), user()
+    room, topic = _topic(client, owner)
+    client.post("/api/classrooms/join", json={"code": "ABC234"}, headers=student)
+    files = {"file": ("f.pptx", _deck("El denominador indica las partes iguales"), PPTX)}
+    client.post("/api/materials/upload", data={"topic_id": topic}, files=files, headers=owner)
+    monkeypatch.setattr(
+        lessons.gemini_service, "generate_lesson_draft",
+        lambda *args: _draft(["El denominador indica las partes iguales"]),
+    )
+    body = {"classroom_id": room, "topic_id": topic, "modality": "reading"}
+    assert client.post("/api/lessons/adapt", json=body, headers=student).status_code == 200
+    assert len(events.activity) == 1

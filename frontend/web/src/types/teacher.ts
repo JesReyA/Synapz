@@ -46,6 +46,18 @@ export interface ClassroomReport {
   reference: GroupReference;
 }
 
+/* ---------- Contrato: estrategias (§2.8) ---------- */
+
+export interface CreateStrategyRequest {
+  description: string;
+  applied_at?: string; // ISO; por defecto, ahora
+  topic_id?: string; // sin tema, mide el promedio de todo el grupo
+}
+
+export interface CreateStrategyResponse {
+  strategy_id: string;
+}
+
 /* ---------- Contrato: resumen docente (§2.15) ---------- */
 
 export interface TeacherClassroomSummary {

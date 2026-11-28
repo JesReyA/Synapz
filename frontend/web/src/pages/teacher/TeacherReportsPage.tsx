@@ -1,19 +1,21 @@
 import { AlertTriangle, Loader2, ShieldAlert, Target, Users } from "lucide-react";
 import { ClassAnalyticsCharts } from "../../components/teacher/ClassAnalyticsCharts.tsx";
 import { ClassroomPills } from "../../components/teacher/ClassroomPills.tsx";
+import { StrategyForm } from "../../components/teacher/StrategyForm.tsx";
 import { TeacherKpiTile } from "../../components/teacher/TeacherKpiTile.tsx";
 import { useClassroomReport } from "../../hooks/useClassroomReport.ts";
-import type { TeacherClassroomSummary } from "../../types/teacher.ts";
+import type { TeacherClassroomSummary, TeacherTopic } from "../../types/teacher.ts";
 
 interface TeacherReportsPageProps {
   classrooms: TeacherClassroomSummary[];
+  topics: Record<string, TeacherTopic[]>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   dark: boolean;
 }
 
-export function TeacherReportsPage({ classrooms, selectedId, onSelect, dark }: TeacherReportsPageProps) {
-  const { report, loading } = useClassroomReport(selectedId);
+export function TeacherReportsPage({ classrooms, topics, selectedId, onSelect, dark }: TeacherReportsPageProps) {
+  const { report, error, loading, reload } = useClassroomReport(selectedId);
 
   return (
     <>
@@ -26,10 +28,20 @@ export function TeacherReportsPage({ classrooms, selectedId, onSelect, dark }: T
         </p>
       )}
 
-      {!loading && selectedId && !report && (
+      {error && (
+        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
+      {!loading && selectedId && !report && !error && (
         <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600 dark:border-[#2A3347] dark:text-slate-300">
           Esta aula aún no tiene datos para el reporte. Aparecerán cuando los alumnos se unan y completen actividades.
         </p>
+      )}
+
+      {selectedId && !loading && (
+        <StrategyForm key={selectedId} classroomId={selectedId} topics={topics[selectedId] ?? []} onCreated={reload} />
       )}
 
       {report && (

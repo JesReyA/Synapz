@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.db import close_pool
-from app.routers import adaptive, classrooms, feyn, games, lessons, materials
+from app.routers import adaptive, classrooms, feyn, games, lessons, materials, reports
 
 
 @asynccontextmanager
@@ -38,6 +38,8 @@ app.include_router(materials.router)
 app.include_router(lessons.router)
 app.include_router(games.router)
 app.include_router(games.bonus_router)
+app.include_router(reports.router)
+app.include_router(reports.teacher_router)
 
 
 @app.get("/")

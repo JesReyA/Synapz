@@ -77,7 +77,7 @@ export function TeacherLayout({ name, dark, onToggleTheme, onSwitchRole, onSignO
                 />
               )}
               {view === "reportes" && (
-                <TeacherReportsPage classrooms={workspace.classrooms} selectedId={selectedId} onSelect={setPickedId} dark={dark} />
+                <TeacherReportsPage classrooms={workspace.classrooms} topics={workspace.topics} selectedId={selectedId} onSelect={setPickedId} dark={dark} />
               )}
             </>
           )}

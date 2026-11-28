@@ -20,6 +20,7 @@ from app.schemas.classrooms import (
     TopicResponse,
     TopicUpdate,
 )
+from app.services.events_repository import EventsRepository, PostgresEventsRepository
 from app.services.classroom_repository import (
     ClassroomForbidden,
     ClassroomNotFound,
@@ -33,6 +34,10 @@ router = APIRouter(prefix="/api/classrooms", tags=["Aulas"])
 
 def get_classroom_repository() -> ClassroomRepository:
     return PostgresClassroomRepository(get_pool())
+
+
+def get_events_repository() -> EventsRepository:
+    return PostgresEventsRepository(get_pool())
 
 
 User = Annotated[CurrentUser, Depends(get_current_user)]

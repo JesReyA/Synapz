@@ -855,6 +855,17 @@ class ClassroomReport(BaseModel):
 
 `reference.group_level` usa la misma regla de §2.10 aplicada a `overall_avg`. `target_min_score` es el límite inferior del `target_level` según esa regla.
 
+Cómo se calcula (`backend/app/services/report_service.py`, sin IA):
+- **Datos:** solo `topic_score_events` de alumnos que siguen en el aula. El puntaje de un alumno en un tema es su último evento. Un tema sin eventos no aparece en `topics`; un aula sin eventos devuelve `topics: []` y el cliente muestra "sin datos".
+- `topics[].avg_score`: promedio de esos últimos puntajes. `students_below_threshold`: alumnos con menos de 60 %. `trend`: promedio del grupo al cierre de cada día con eventos. `overall_avg`: promedio de los `avg_score` de los temas, o 0 si no hay datos.
+- `at_risk_students`: alumnos con al menos una razón (máximo 3): menos de 60 % en un tema del ciclo, rezago en un tema previo, diagnóstico invalidado, o sin actividad en `activity_days` en 7 días (el conteo parte de `joined_at` si nunca tuvo actividad).
+- `recommendations`: plantillas con los datos del grupo, para los temas con promedio bajo 60 % (los previos piden nivelación, los del ciclo repaso). No usan IA ni añaden contenido del curso.
+- `inflection_points`: por cada estrategia ya madura (pasaron 14 días), `avg_before` es el promedio del tema (o de todos los temas si no tiene `topic_id`) el día de `applied_at` y `avg_after` el de 14 días después. Solo se emite si `|delta| ≥ 10`.
+- `integrity_flags`: diagnósticos con eventos anti-trampa (`integrity_events` no vacío).
+- `reference.group_level`: nivel por promedio (<30 → 1, 30 a 44 → 2, 45 a 59 → 3, 60 a 79 → 4, 80 a 89 → 5, 90 o más → 6), con etiqueta y descripción de `pisa_scale._LEVELS`. `target_min_score` sale de la misma tabla.
+
+`POST .../strategies` devuelve 201. Errores: `FORBIDDEN` (no es el docente dueño), `NOT_FOUND` (el tema no es del aula), `VALIDATION_ERROR` (descripción vacía o fecha más de un día en el futuro).
+
 Para registrar estrategias (punto de inflexión): `POST /api/reports/classroom/{id}/strategies` con `{ description: string; applied_at: string; topic_id?: string }` → `{ strategy_id: string }`. El backend la guarda en la tabla `strategies` (§1) y solo la acepta del docente dueño del aula.
 
 ### 2.9 `GET /api/reports/student/{id}` (rol: `teacher` dueño del aula, o el propio `student`)
@@ -915,6 +926,8 @@ class StudentReport(BaseModel):
     inflection_points: list[InflectionPoint]
     recommendations: list[str]
 ```
+
+Implementación: lo ve el docente dueño del aula o el propio alumno (`FORBIDDEN` en otro caso, `NOT_FOUND` si el alumno no es miembro). `diagnostics` y `reading` salen de `student_diagnostics` y `reading_sessions`, que se llenarán cuando existan esos endpoints (hoy vienen vacíos). `quick_game.current_rank` es la posición en el ranking de §2.11. Todavía no hay pantalla en el frontend para este reporte.
 
 ### 2.10 `GET /api/progress/me` (rol: `student`)
 
@@ -1447,6 +1460,23 @@ export interface AdaptiveProfileResponse {
 
 Reglas del servidor (detalle en `docs/ADAPTIVE_ENGINE.md`): adivinación rápida congela θ, `reference_level` es el nivel PISA del θ medio de los dominios con datos y tiene la misma forma que en `GET /api/progress/me`.
 
+### 2.18 Registro de eventos de aprendizaje
+
+Los reportes dependen de dos tablas que escribe el backend (`backend/app/services/learning_events.py`). El cliente nunca las escribe.
+
+| Acción del alumno | `topic_score_events` | `activity_days` | Otros |
+| --- | --- | --- | --- |
+| `POST /api/feyn/chat` | `feyn`: `mastery_score` del tema | sí | Crea o actualiza `feyn_sessions` (`coverage`, `struggles` con los conceptos faltantes, `mastered` si ≥ 85 y sin faltantes; una vez dominada no se desmarca) |
+| `POST /api/math/quick-game/submit` | `quiz`: porcentaje de aciertos en las preguntas de cada tema (solo preguntas `class_topic` respondidas) | sí | |
+| `POST /api/lessons/adapt` | no | sí | |
+| `POST /api/adaptive/game-attempts` | no | sí | |
+
+- Si falla el registro, el alumno igual recibe la respuesta de Feyn o de la lección (se escribe en el log).
+- Cada evento revisa el tema: si estaba `taught` y el promedio del último puntaje de cada alumno queda bajo 60 %, pasa a `review` (requisito A4 CA3). Se decide con al menos 3 alumnos con puntaje (o todos si el aula tiene menos). Nunca regresa solo a `taught`.
+- Fuentes `diagnostic`, `reading` y `lesson`: se registrarán con sus endpoints (diagnóstico y lectura).
+
+---
+
 ---
 
 ## 3. Endpoints de datos (acceso a PostgreSQL solo mediante el backend)
@@ -1478,8 +1508,8 @@ El anti-trampa se envía con la entrega del diagnóstico. Endpoint pendiente de 
 2. Límite de uso (rate limit) por usuario para los endpoints con Gemini y para `POST /api/classrooms/join` (hoy un alumno puede probar códigos sin límite).
 3. `GET /api/progress/me` (§2.10) debe tomar `reference_level` de `GET /api/adaptive/profile` cuando exista su router.
 4. Confirmar que `FOUNDATHYON_APP_ID` es el `aud` real de los access tokens y que `GET {BASE}/api/v1/jwks/{APP_ID}` responde 200. `core/security.py` verifica el access token RS256 con ese JWKS (`typ` = `at+jwt`, `iss`, `aud`, `exp`; `sub` es el UUID del usuario).
-5. Endpoints sin implementar en el backend, cuyas pantallas del frontend siguen con datos de ejemplo: §2.3 y §2.4 (lectura), §2.6 (cálculo mental), §2.8 y §2.9 (reportes), §2.10 (progreso), §2.12 (rachas y amigos), §2.13 y §2.14 (Aprender y nivelación), §2.15 (resumen docente).
+5. Endpoints sin implementar en el backend, cuyas pantallas del frontend siguen con datos de ejemplo: §2.3 y §2.4 (lectura), §2.6 (cálculo mental), §2.10 (progreso), §2.12 (rachas y amigos), §2.13 y §2.14 (Aprender y nivelación). El reporte individual (§2.9) existe en el backend pero no tiene pantalla.
 7. Separar en un archivo propio, aplicable al proyecto de Supabase, el bloque de buckets que hoy está al final de `0001_core_schema.sql` (usa `storage.buckets`, que no existe en la base de Foundathyon).
 8. Si el sondeo de §2.11 resulta insuficiente, evaluar SSE o WebSocket desde FastAPI.
 
-Resueltos: juego rápido (§2.7), ranking (§2.11) y puntos extra (§2.16), autenticación con Foundathyon (backend y frontend), `/api/me`, aulas, temas, `POST /api/materials/upload`, `POST /api/lessons/adapt`, `POST /api/feyn/chat` con material en el servidor y motor adaptativo (§2.17) conectado al frontend. Todas las tablas de §1 tienen migración en `supabase/migrations/` (`0001_core_schema.sql` y `0002_adaptive_engine.sql`), incluida `strategies`.
+Resueltos: reportes del aula y estrategias (§2.8), reporte individual (§2.9, solo backend), resumen docente (§2.15) y registro de `topic_score_events` y `activity_days` (§2.18), juego rápido (§2.7), ranking (§2.11) y puntos extra (§2.16), autenticación con Foundathyon (backend y frontend), `/api/me`, aulas, temas, `POST /api/materials/upload`, `POST /api/lessons/adapt`, `POST /api/feyn/chat` con material en el servidor y motor adaptativo (§2.17) conectado al frontend. Todas las tablas de §1 tienen migración en `supabase/migrations/` (`0001_core_schema.sql` y `0002_adaptive_engine.sql`), incluida `strategies`.

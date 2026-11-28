@@ -122,7 +122,8 @@ def submit_quick_game(payload: SubmitQuickGameRequest, student: Student, games: 
     else:
         duration_ms = 0
     # `finalize_game` es idempotente: si ya estaba cerrada se devuelve el puntaje guardado.
-    if not games.finalize_game(game, points, correct, total, duration_ms):
+    scores = [(UUID(topic), score) for topic, score in qg.topic_scores(game.questions, game.answers)]
+    if not games.finalize_game(game, points, correct, total, duration_ms, scores):
         saved = games.saved_score(game.id, student.id)
         if saved is not None:
             points, correct, total = saved.points, saved.correct, saved.total

@@ -1,18 +1,22 @@
+import logging
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.security import CurrentUser, get_current_student
-from app.routers.classrooms import get_classroom_repository
+from app.routers.classrooms import get_classroom_repository, get_events_repository
 from app.schemas.lessons import AdaptLessonRequest, AdaptLessonResponse
 from app.services import gemini_service, lesson_service
 from app.services.classroom_repository import ClassroomRepository
+from app.services.events_repository import EventsRepository
 
 router = APIRouter(prefix="/api/lessons", tags=["Lecciones"])
 
 Student = Annotated[CurrentUser, Depends(get_current_student)]
 Repo = Annotated[ClassroomRepository, Depends(get_classroom_repository)]
+Events = Annotated[EventsRepository, Depends(get_events_repository)]
+log = logging.getLogger(__name__)
 
 
 def _error(status: int, code: str, message: str) -> HTTPException:
@@ -20,7 +24,7 @@ def _error(status: int, code: str, message: str) -> HTTPException:
 
 
 @router.post("/adapt", response_model=AdaptLessonResponse)
-def adapt_lesson(payload: AdaptLessonRequest, student: Student, repo: Repo) -> AdaptLessonResponse:
+def adapt_lesson(payload: AdaptLessonRequest, student: Student, repo: Repo, events: Events) -> AdaptLessonResponse:
     if repo.access(payload.classroom_id, student.id) != "member":
         raise _error(403, "FORBIDDEN", "No perteneces a esta aula.")
     topic = repo.get_topic_context(payload.classroom_id, payload.topic_id)
@@ -41,7 +45,7 @@ def adapt_lesson(payload: AdaptLessonRequest, student: Student, repo: Repo) -> A
     title = str(topic["title"])
 
     try:
-        return lesson_service.build_lesson(
+        lesson = lesson_service.build_lesson(
             lambda: gemini_service.generate_lesson_draft(
                 title, material, payload.modality, payload.previous_modality, interests
             ),
@@ -55,3 +59,8 @@ def adapt_lesson(payload: AdaptLessonRequest, student: Student, repo: Repo) -> A
         raise _error(502, "AI_INVALID_OUTPUT", "Feyn no pudo preparar la explicación. Intenta de nuevo.") from exc
     except Exception as exc:
         raise _error(503, "AI_UNAVAILABLE", "Feyn no está disponible en este momento.") from exc
+    try:
+        events.record_activity(student.id)  # estudiar una lección cuenta para la racha
+    except Exception:
+        log.exception("No se pudo registrar la actividad")
+    return lesson
