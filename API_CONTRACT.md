@@ -358,6 +358,24 @@ class UploadMaterialResponse(BaseModel):
 
 Errores: `UNSUPPORTED_FILE`, `FILE_TOO_LARGE` (413), `FORBIDDEN`, `NOT_FOUND`.
 
+#### `GET /api/topics/{topic_id}/materials` (rol: `teacher` dueño del aula o `student` miembro)
+
+Lista los archivos del tema con URL firmada de 1 h (`create_signed_url`). Nunca devuelve `material_text`.
+
+```ts
+export interface TopicMaterialsResponse {
+  topic_id: string;
+  expires_in: number; // segundos
+  files: { id: string; filename: string; mime: string; chars: number; size: number; url: string | null }[];
+}
+```
+
+#### `DELETE /api/topics/{topic_id}/materials/{material_id}` (rol: `teacher` dueño)
+
+Borra el objeto de `materials`, quita su entrada de `material_files` y reconstruye `material_text` con los archivos restantes. Responde `204`.
+
+`material_files[]` guarda además `size` (bytes) en cada entrada. Rutas de objeto: `{classroom_id}/{topic_id}/{uuid}_{filename}`.
+
 ### 2.2 `POST /api/lessons/adapt` (rol: `student`)
 
 Genera la explicación de un tema con los gustos del alumno y la modalidad pedida. Usa solo `material_text` del tema.
@@ -1447,8 +1465,8 @@ El anti-trampa se envía con la entrega del diagnóstico. Endpoint pendiente de 
 1. Endpoints de diagnóstico de conocimientos previos (generar y entregar) y de verificación del modo cloze.
 2. Límite de uso (rate limit) por usuario para los endpoints con Gemini y para `POST /api/classrooms/join` (hoy un alumno puede probar códigos sin límite).
 3. `GET /api/progress/me` (§2.10) debe tomar `reference_level` de `GET /api/adaptive/profile` cuando exista su router.
-4. Confirmar el mecanismo de validación del token de Foundathyon. `core/security.py` asume un JWT firmado con `FOUNDATHYON_JWT_SECRET` (`FOUNDATHYON_JWT_ALGORITHM`, HS256 por defecto) cuyo `sub` es el UUID del usuario. El resto de la arquitectura ya está en el código: `DATABASE_URL`, alta del perfil en el primer acceso y `supabase` solo para Storage.
-5. Cliente de autenticación real en el frontend con Foundathyon Auth (Google OAuth2 y correo y contraseña) y envío del token al backend. Hoy `services/auth.ts` es una simulación.
+4. Confirmar con Foundathyon el formato de la respuesta de `GET {FOUNDATHYON_AUTH_URL}/jwt/info`. `core/auth.py` valida el access token igual que el SDK `accounts.js` (encabezados `X-Accounts-Publishable-Key`, `X-Accounts-Client` y `X-Accounts-Authorization`) y busca el UUID en `user_id`, `id` o `sub`; la verificación con un token real queda pendiente. El resto de la arquitectura ya está en el código: `DATABASE_URL`, alta del perfil en el primer acceso y rol desde `public.profiles`.
+5. Inicio de sesión: el frontend usa el componente embebido `<accounts-sign-in>` (script `accounts.js` en `index.html`, `VITE_FOUNDATHYON_PUBLISHABLE_KEY`). El SDK guarda la sesión; `apiFetch` obtiene el access token con `window.Accounts.getToken()` y lo envía como `Authorization: Bearer`, y `AuthContext` carga el perfil con `GET /api/me` al recibir `accounts:signed-in`. Pendiente: registro con correo (`<accounts-sign-up>`) si se necesita.
 6. Definir en `backend/app/schemas/` los modelos de los endpoints de §3.
 7. Separar en un archivo propio, aplicable al proyecto de Supabase, el bloque de buckets que hoy está al final de `0001_core_schema.sql` (usa `storage.buckets`, que no existe en la base de Foundathyon).
 8. Si el sondeo de §2.11 resulta insuficiente, evaluar SSE o WebSocket desde FastAPI.

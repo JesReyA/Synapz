@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import * as service from "../services/mockTeacher.ts";
+import * as storageApi from "../lib/storageApi.ts";
 import type {
   CreateClassroomInput,
   CreateTopicInput,
@@ -45,7 +46,9 @@ export function useTeacherWorkspace() {
 
   const uploadMaterial = useCallback(
     async (classroomId: string, topicId: string, file: File): Promise<UploadMaterialResponse> => {
-      const response = await service.uploadMaterial(topicId, file);
+      // Los temas de demostración (`t-mate-1`) no existen en la base de datos: se simulan. Los reales suben al backend.
+      const real = storageApi.isRealId(topicId);
+      const response = real ? await storageApi.uploadMaterial(topicId, file) : await service.uploadMaterial(topicId, file);
       setTopics((prev) => ({
         ...prev,
         [classroomId]: (prev[classroomId] ?? []).map((t) =>
@@ -56,10 +59,11 @@ export function useTeacherWorkspace() {
                   ...t.material_files,
                   {
                     id: response.material_id,
-                    storage_path: `materials/${classroomId}/${response.filename}`,
+                    storage_path: real ? "" : `materials/${classroomId}/${response.filename}`, // la ruta real solo la conoce el backend
                     filename: response.filename,
                     mime: response.mime,
                     chars: response.extracted_chars,
+                    ...(real ? { size: file.size } : {}),
                   },
                 ],
               }
@@ -71,5 +75,15 @@ export function useTeacherWorkspace() {
     [],
   );
 
-  return { classrooms, topics, loading, createClassroom, addTopic, uploadMaterial };
+  const removeMaterial = useCallback(async (classroomId: string, topicId: string, materialId: string) => {
+    if (storageApi.isRealId(topicId)) await storageApi.deleteMaterial(topicId, materialId);
+    setTopics((prev) => ({
+      ...prev,
+      [classroomId]: (prev[classroomId] ?? []).map((t) =>
+        t.id === topicId ? { ...t, material_files: t.material_files.filter((f) => f.id !== materialId) } : t,
+      ),
+    }));
+  }, []);
+
+  return { classrooms, topics, loading, createClassroom, addTopic, uploadMaterial, removeMaterial };
 }

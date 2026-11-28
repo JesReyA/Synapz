@@ -16,6 +16,7 @@ def get_pool() -> ConnectionPool:
         conninfo=settings.DATABASE_URL,
         min_size=1,
         max_size=5,
+        timeout=5,
         kwargs={"row_factory": dict_row},
         open=False,
     )

@@ -1,11 +1,13 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.core.auth import get_current_student
 from app.schemas.feyn import FeynChatRequest, FeynChatResponse
 from app.services.gemini_service import evaluate_feyn_explanation
 
 
 router = APIRouter(prefix="/api/feyn", tags=["Feyn AI"])
 
-@router.post("/chat", response_model=FeynChatResponse)
+@router.post("/chat", response_model=FeynChatResponse, dependencies=[Depends(get_current_student)])
 def chat_with_feyn(payload: FeynChatRequest)-> FeynChatResponse:
     try:
         result = evaluate_feyn_explanation(

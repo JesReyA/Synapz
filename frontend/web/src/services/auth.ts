@@ -1,16 +1,66 @@
 import type { AuthResult, AuthService, AuthUser, Profile, Role } from "../types/auth.ts";
+import { API_URL, apiFetch } from "./api.ts";
+import { clearToken, getToken } from "./session.ts";
 
 /** Los accesos de demostración solo existen si `VITE_DEMO_MODE=true`. */
 export const isDemoMode = import.meta.env.VITE_DEMO_MODE === "true";
 
-const STORAGE_KEY = "synapz.demo-role";
+/** Llave publicable de Foundathyon (pública por diseño). `index.html` la pasa al SDK `accounts.js`. */
+export const isAuthConfigured = String(import.meta.env.VITE_FOUNDATHYON_PUBLISHABLE_KEY ?? "").trim() !== "";
 
+const DEMO_KEY = "synapz.demo-role";
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Perfiles de demostración. En producción vienen de la tabla `profiles`. */
-const DEMO_PROFILES: Record<Role, Profile & { email: string }> = {
-  student: { id: "me", role: "student", full_name: "Alex Ramírez", email: "alex@demo.synapz" },
-  teacher: { id: "t-laura", role: "teacher", full_name: "Laura Méndez", email: "laura@demo.synapz" },
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function parseProfile(data: unknown): Profile | null {
+  if (!isRecord(data) || typeof data.id !== "string" || typeof data.full_name !== "string") return null;
+  if (data.role !== "teacher" && data.role !== "student") return null;
+  return {
+    id: data.id,
+    role: data.role,
+    full_name: data.full_name,
+    interests: isRecord(data.interests) ? data.interests : {},
+    onboarding_completed: data.onboarding_completed === true,
+  };
+}
+
+/** `GET /api/me` con el token del SDK. El backend crea el perfil en `public.profiles` en el primer acceso. */
+async function loadProfile(): Promise<AuthResult> {
+  if (!API_URL) return { ok: false, message: "Falta configurar VITE_API_URL." };
+  let response: Response;
+  try {
+    response = await apiFetch("/api/me");
+  } catch {
+    return { ok: false, message: "No pude conectar con el servidor. Revisa tu conexión." };
+  }
+  if (response.status === 401) return { ok: false, message: "Tu sesión no es válida. Inicia sesión de nuevo." };
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    console.error(`GET ${API_URL}/api/me falló: HTTP ${response.status}. Cuerpo: ${text}`);
+    const detail = (() => {
+      try {
+        const body: unknown = JSON.parse(text);
+        return isRecord(body) && isRecord(body.detail) ? body.detail.message : undefined;
+      } catch {
+        return undefined;
+      }
+    })();
+    const reason = typeof detail === "string" && detail ? ` ${detail}` : "";
+    return { ok: false, message: `No se pudo cargar tu perfil (error ${response.status}).${reason}` };
+  }
+  const profile = parseProfile(await response.json());
+  if (!profile) return { ok: false, message: "El servidor devolvió un perfil inesperado." };
+  return { ok: true, user: { ...profile, demo: false } };
+}
+
+/* ---------- Modo demostración (sin token real) ---------- */
+
+const DEMO_PROFILES: Record<Role, Profile> = {
+  student: { id: "me", role: "student", full_name: "Alex Ramírez", interests: {}, onboarding_completed: true },
+  teacher: { id: "t-laura", role: "teacher", full_name: "Laura Méndez", interests: {}, onboarding_completed: true },
 };
 
 function demoUser(role: Role): AuthUser {
@@ -22,35 +72,29 @@ function isRole(value: string | null): value is Role {
 }
 
 /**
- * Implementación simulada. Para conectar Supabase, cree otro objeto con la misma forma
- * y cámbielo en `authService` (ver `AuthService` en `types/auth.ts`).
+ * Autenticación con el componente embebido de Foundathyon (`<accounts-sign-in>`).
+ * El SDK maneja el inicio de sesión; aquí solo se carga el perfil del backend con su token.
  */
-const mockAuthService: AuthService = {
-  async getCurrentUser() {
-    const stored = isDemoMode ? localStorage.getItem(STORAGE_KEY) : null;
-    return isRole(stored) ? demoUser(stored) : null;
-  },
-
-  async signInWithPassword(): Promise<AuthResult> {
-    await delay(500);
-    return {
-      ok: false,
-      message: isDemoMode
-        ? "El inicio de sesión real se activa al conectar Supabase. Usa un acceso rápido de demostración."
-        : "El inicio de sesión aún no está disponible.",
-    };
+export const authService: AuthService = {
+  async getCurrentUser(): Promise<AuthResult> {
+    if (await getToken()) {
+      localStorage.removeItem(DEMO_KEY);
+      return loadProfile();
+    }
+    const stored = isDemoMode ? localStorage.getItem(DEMO_KEY) : null;
+    return isRole(stored) ? { ok: true, user: demoUser(stored) } : { ok: false, message: "" };
   },
 
   async signInDemo(role): Promise<AuthResult> {
     if (!isDemoMode) return { ok: false, message: "El modo demostración está desactivado." };
     await delay(250);
-    localStorage.setItem(STORAGE_KEY, role);
+    await clearToken();
+    localStorage.setItem(DEMO_KEY, role);
     return { ok: true, user: demoUser(role) };
   },
 
   async signOut() {
-    localStorage.removeItem(STORAGE_KEY);
+    await clearToken();
+    localStorage.removeItem(DEMO_KEY);
   },
 };
-
-export const authService: AuthService = mockAuthService;

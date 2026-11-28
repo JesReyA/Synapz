@@ -5,7 +5,7 @@ import pytest
 
 # `app.core.config` exige esta variable al importarse.
 os.environ.setdefault("GEMINI_API_KEY", "test")
-os.environ.setdefault("FOUNDATHYON_JWT_SECRET", "test-secret-test-secret-test-secret")
+os.environ.setdefault("FOUNDATHYON_PUBLISHABLE_KEY", "pk_live_test")
 
 from app.services.adaptive_repository import AbilityRow, AttemptRecord, RecentAttempt  # noqa: E402
 from app.services.socioemotional import SocioProfile  # noqa: E402
@@ -44,14 +44,28 @@ class InMemoryProfiles:
     """Perfiles en memoria con la misma interfaz que `PostgresProfileStore`."""
 
     def __init__(self) -> None:
-        self.roles: dict[UUID, str] = {}
+        self.rows: dict[UUID, dict] = {}
         self.created: list[UUID] = []
 
-    def ensure_profile(self, user_id, full_name):
-        if user_id not in self.roles:
-            self.roles[user_id] = "student"
+    def set_role(self, user_id, role):
+        self.sync_profile(user_id, "")
+        self.rows[user_id]["role"] = role
+
+    def sync_profile(self, user_id, full_name):
+        row = self.rows.get(user_id)
+        if row is None:
+            row = {
+                "id": user_id,
+                "role": "student",
+                "full_name": full_name,
+                "interests": {},
+                "onboarding_completed": False,
+            }
+            self.rows[user_id] = row
             self.created.append(user_id)
-        return self.roles[user_id]
+        elif full_name:
+            row["full_name"] = full_name
+        return dict(row)
 
 
 @pytest.fixture
